@@ -1190,7 +1190,13 @@ module Atari7800 #(
 `endif
 `endif
 
+`ifdef POCKET_NO_2600
+	// Pocket (POCKET_NO_2600): the 7800-only build. A 2600 image gets a
+	// screen sending it to the 2600 core instead (core/cart2600_stub.sv).
+	cart2600_stub cart2600
+`else
 	cart2600 cart2600
+`endif
 	(
 `ifdef EXTERNAL_FIRMWARE
 		.fw_load        (fw_ar_load),

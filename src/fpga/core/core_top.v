@@ -696,8 +696,14 @@ always @(posedge clk_74a) begin
         datatable_data <= 32'd32768;       // always, like the HSC: one shared file
     end
     default: begin
+`ifdef POCKET_NO_2600
+        // The 7800-only build has no FA2 slot (tools/variant_7800only.py)
+        datatable_addr <= 10'd3 * 2 + 1;
+        datatable_data <= 32'd32768;
+`else
         datatable_addr <= 10'd8 * 2 + 1;   // data slot index 8 (FA2), size field
         datatable_data <= 32'd256;         // always: one shared fa2.sav
+`endif
     end
     endcase
 end

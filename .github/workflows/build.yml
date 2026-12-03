@@ -5,6 +5,12 @@ on:
     branches: [ main, Mister-Pocket-Port ]
   pull_request:
   workflow_dispatch:
+    inputs:
+      variant:
+        description: "release, or 7800only (tools/variant_7800only.py: no 2600 cartridge logic, no DARIA)"
+        type: choice
+        options: [ release, 7800only ]
+        default: release
 
 # Quartus runs in the raetro/quartus:21.1 image through docker run. The job
 # itself stays on the runner: that image's glibc is too old for the Node
@@ -14,6 +20,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set up the 7800-only build
+        if: inputs.variant == '7800only'
+        run: python3 tools/variant_7800only.py
 
       - name: Quartus compile
         run: |
@@ -29,10 +39,15 @@ jobs:
             echo "::warning::Timing requirements not met"
           fi
 
+      - name: Fit and timing summary
+        working-directory: src/fpga
+        run: |
+          { echo '```'; cat output_files/ap_core.fit.summary; echo; cat output_files/ap_core.sta.summary; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Package
         run: tools/package.sh
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Atari7800_Pocket
+          name: Atari7800_Pocket${{ inputs.variant == '7800only' && '_7800only' || '' }}
           path: release/*.zip

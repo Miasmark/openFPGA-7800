@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Turn a checkout (or a copy of one) into the 7800-only build (POCKET_NO_2600).
+
+    tools/variant_7800only.py [ROOT]      default: this checkout
+
+Edits, in ROOT, the files the build and the SD card package read; the
+sources stay as they are, so a build of an unchanged checkout is the
+release build:
+
+src/fpga/ap_core.qsf
+    - adds VERILOG_MACRO "POCKET_NO_2600=1": core/cart2600_stub.sv in place
+      of cart2600.sv, so a 2600 image gets a screen sending it to the 2600
+      core;
+    - removes DARIA's three lines (POCKET_DARIA, core/daria.qip,
+      core/daria_constraints.sdc): DARIA runs only the 2600's ARM
+      cartridges. The BupChip keeps ARIA, as builds before 2.2.1 had it
+      (clk_arm = 2 x clk_sys).
+dist/Cores/Miasmark.7800/data.json
+    - removes the Supercharger BIOS (0x107) and FA2 flash (0x10A) slots;
+    - the Cartridge slot no longer offers .a26 (.bin stays: a 7800 image
+      without a header is a .bin too).
+dist/Cores/Miasmark.7800/interact.json
+    - removes the 2600 Video setting.
+
+Run it on a copy for a trial fit; it refuses to edit a file twice.
+"""
+import json
+import os
+import sys
+
+root = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), '..'))
+qsf = os.path.join(root, 'src', 'fpga', 'ap_core.qsf')
+core = os.path.join(root, 'dist', 'Cores', 'Miasmark.7800')
+
+DARIA_LINES = (
+    'set_global_assignment -name VERILOG_MACRO "POCKET_DARIA=1"',
+    'set_global_assignment -name QIP_FILE core/daria.qip',
+    'set_global_assignment -name SDC_FILE core/daria_constraints.sdc',
+)
+NO_2600 = 'set_global_assignment -name VERILOG_MACRO "POCKET_NO_2600=1"'
+
+lines = open(qsf).read().split('\n')
+if NO_2600 in lines:
+    sys.exit('%s: already the 7800-only build' % qsf)
+for d in DARIA_LINES:
+    if d not in lines:
+        sys.exit('%s: no line %r' % (qsf, d))
+out = []
+for l in lines:
+    if l in DARIA_LINES:
+        continue
+    out.append(l)
+    if l == 'set_global_assignment -name VERILOG_MACRO "POCKET_BUPCHIP=1"':
+        out.append('# The 7800-only build (tools/variant_7800only.py): no 2600 cartridge')
+        out.append('# logic, and no DARIA.')
+        out.append(NO_2600)
+open(qsf, 'w').write('\n'.join(out))
+
+p = os.path.join(core, 'data.json')
+d = json.load(open(p))
+slots = d['data']['data_slots']
+slots[:] = [s for s in slots if s['id'] not in ('0x107', '0x10A')]
+for s in slots:
+    if s['id'] == '0x100':
+        s['extensions'] = [e for e in s['extensions'] if e != 'a26']
+json.dump(d, open(p, 'w'), indent=2)
+
+p = os.path.join(core, 'interact.json')
+d = json.load(open(p))
+v = d['interact']['variables']
+v[:] = [x for x in v if x['name'] != '2600 Video']
+json.dump(d, open(p, 'w'), indent=2)
+
+print('7800-only build set up in %s' % root)
