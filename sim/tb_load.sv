@@ -1247,10 +1247,12 @@ module tb_load;
 	logic [5:0] tia_a = 0;
 	initial ar_probe = $test$plusargs("arprobe");
 	always @(posedge clk_sys) if (ar_probe && dut.tia_mode) begin
+`ifndef POCKET_NO_2600   // the 7800-only build has no Supercharger
 		old_play <= dut.main.cart2600.mapper_AR.playback;
 		if (dut.main.cart2600.mapper_AR.playback != old_play)
 			$display("AR %0d ms: tape %0s, image %0d", $time / 1000000,
 				old_play ? "stops" : "starts", dut.main.cart2600.mapper_AR.tape_num);
+`endif
 		// Logged at the end of the write cycle, when the data is settled.
 		old_tiawr <= !dut.RW && !dut.bios_addr[12] && !dut.bios_addr[7];
 		tia_a <= dut.bios_addr[5:0]; tia_d <= dut.main.write_DB;
@@ -1590,9 +1592,11 @@ module tb_load;
 	int fa2_diffs, fa2_loads = 0, fa2_saves = 0, fa2_port_wr = 0;
 	always @(posedge clk_sys) begin
 		if (dut.fa2_ram_we) fa2_port_wr++;
+`ifndef POCKET_NO_2600   // the 7800-only build has no FA2 mapper
 		if (dut.main.cart2600.mapper_FA2.copy_state == 3'd1 && dut.main.cart2600.mapper_FA2.nvram_ready
 		    && dut.main.cart2600.mapper_FA2.copy_addr == 8'hFF) fa2_loads++;
 		if (dut.main.cart2600.mapper_FA2.nvram_dirty) fa2_saves++;
+`endif
 	end
 	// Read the FA2 slot back the way the Pocket saves it, with the HSC's APF
 	// read protocol (below): 65 transactions for 64 words, the last address
@@ -1804,8 +1808,12 @@ module tb_load;
 				repeat (100) @(posedge clk_sys);
 				mismatches = 0;
 				for (int i = 0; i < (slot == 0 ? 4096 : 2048); i++)
+`ifdef POCKET_NO_2600
+					if ((slot == 0 ? dut.main.cart.hsc_rom.u_ram.mem_q[i] : 8'h00)
+`else
 					if ((slot == 0 ? dut.main.cart.hsc_rom.u_ram.mem_q[i]
 					               : dut.main.cart2600.mapper_AR.ar_rom.u_ram.mem_q[i[10:0]])
+`endif
 					    !== fw_expect(slot, i)) mismatches++;
 				$display("FIRMWARE %0s: %0d byte file, %0d ROM bytes differ from it, hscfw_loaded=%0d",
 					slot == 0 ? "HSC" : "Supercharger", fw_img.size(), mismatches, dut.hscfw_loaded);
@@ -1947,8 +1955,10 @@ module tb_load;
 				dut.main.cart2600.mapper, dut.main.riot_inst.riot_ram.mem_q[0] === 8'hA5 ? "done" : "not done",
 				ms, fa2_loads, fa2_saves, fa2_port_wr);
 			fa2_diffs = 0;
+`ifndef POCKET_NO_2600
 			for (int i = 0; i < 255; i++)
 				if (dut.main.cart2600.mapper_FA2.working_ram.u_ram.mem_q[i] !== fa2_exp[i]) fa2_diffs++;
+`endif
 			$display("FA2 work RAM after the reload: %0d of 255 bytes differ from the expected file", fa2_diffs);
 			run74 = 1'b1;
 			fa2_readback();
