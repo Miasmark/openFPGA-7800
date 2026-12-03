@@ -149,7 +149,7 @@ module cart2600_stub
 	spram #(
 		.addr_width(11),
 		.mem_init_file("core/notice2600.mif"),
-		.sim_init_file("core/notice2600.hex")
+		.sim_init_file("rtl/notice2600.hex")
 	) notice_rom
 	(
 		.clock      (clk),

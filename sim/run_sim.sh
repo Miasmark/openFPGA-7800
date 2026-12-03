@@ -7,6 +7,10 @@
 #   VERILATOR=BIN  the Verilator to use (5.040; PATH's otherwise)
 #   VL_JOBS=N      build parallelism (default 4)
 #   DARIA=0|1      POCKET_DARIA off or on; default: as ap_core.qsf sets it
+#   NO_2600=0|1    POCKET_NO_2600, the 7800-only build (tools/variant_7800only.py);
+#                  default: as ap_core.qsf sets it. Needs DARIA off, and is
+#                  for single cases (BUILD_TOP): the 2600 cases of a whole
+#                  run expect the 2600 core's behaviour
 #   BUP_DEBUG=0|1, BUPCHIP=0, SRAM=0, POKEY=watson: as below
 #   BIOS=FILE      the 7800 BIOS for the BIOS boot tests (below)
 #   BUPFW=FILE     the BupChip firmware (default src/fpga/mister/rtl/bupchip.hex)
@@ -60,6 +64,7 @@ for f in palettes Minnie ooo.hex; do
 	ln -sfn "$RTL/$f" "$WORK/rtl/$f"
 done
 ln -sfn "$FPGA/core/ar_stub.hex" "$WORK/rtl/ar_stub.hex"
+ln -sfn "$FPGA/core/notice2600.hex" "$WORK/rtl/notice2600.hex"
 # The AtariVox engine's ROM images (tools/atarivox/sjhw.py --build)
 for f in vox_irom.hex vox_drom.hex; do ln -sfn "$FPGA/core/atarivox/$f" "$WORK/rtl/$f"; done
 
@@ -156,6 +161,15 @@ if [ "${BUPCHIP:-1}" = 1 ] && [ "${DARIA:-$QSF_DARIA}" = 1 ]; then
 	# an instance "daria_fe [#(...)] u_fe (", on one line or over several
 	sed 's,//.*,,' "$FPGA/core/atari7800_pocket.sv" | tr '\n' ' ' \
 		| grep -qE '(^|[^A-Za-z0-9_$.])daria_fe\s*(#[^;]*)?[^A-Za-z0-9_$]u_fe\s*\(' && BUP_DEFS="$BUP_DEFS -DSIM_DARIA_FE"
+fi
+# The 7800-only build (POCKET_NO_2600): read from the qsf; NO_2600=1 or 0
+# overrides it. cart2600_stub.sv takes cart2600.sv's place.
+QSF_NO_2600=0
+grep -q '^set_global_assignment -name VERILOG_MACRO "POCKET_NO_2600=1"' "$FPGA/ap_core.qsf" && QSF_NO_2600=1
+if [ "${NO_2600:-$QSF_NO_2600}" = 1 ]; then
+	[ "$DARIA_ON" = 1 ] && { echo "run_sim.sh: NO_2600=1 needs DARIA=0" >&2; exit 1; }
+	BUP_DEFS="$BUP_DEFS -DPOCKET_NO_2600"
+	SRCS+=("$FPGA/core/cart2600_stub.sv")
 fi
 # Fix B's P2 assertion in the benches (docs/daria_step7/plan.md P2): on when
 # sram_ctrl.sv has Fix B's two requests, m_new and t_new, and the build has
