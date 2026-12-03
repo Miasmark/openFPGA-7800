@@ -22,7 +22,20 @@ dist/Cores/Miasmark.7800/data.json
 dist/Cores/Miasmark.7800/interact.json
     - removes the 2600 Video setting.
 
-Run it on a copy for a trial fit; it refuses to edit a file twice.
+Run it on a copy for a trial fit; it refuses to edit a file twice. CI does
+that with the build workflow's variant input (workflow_dispatch, 7800only).
+
+The first trial fit (2026-12-03, seed 3, tree 73fcd78; CI runs 47133522927
+and, for the release build of the same tree, 47133527721):
+
+                 release     7800-only
+    ALMs         16,666      12,576    (90 % -> 68 %; 4,090 fewer)
+    RAM blocks   222         100       (of 308)
+    DSP blocks   43          43
+    clk_sdram    +3.151 ns   +3.114 ns (worst setup, slow 85C)
+    clk_arm      +2.436 ns   +9.130 ns (DARIA's 38.18 MHz -> ARIA's 28.64)
+
+Both meet timing. The release figures match 2.2.7's seed 3 in ap_core.qsf.
 """
 import json
 import os
