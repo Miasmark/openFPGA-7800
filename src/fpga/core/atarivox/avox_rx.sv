@@ -80,18 +80,24 @@ module avox_rx #(
 
 	// ---------------------------------------------------------------- serial control mode
 	/* verilator lint_off PROCASSINIT */
-	logic scp = 1'b0, esc = 1'b0;
+	logic scp = 1'b0, esc = 1'b0, arg = 1'b0;
 	/* verilator lint_on PROCASSINIT */
+	// the byte after a command that takes a value (20-26, 28-30) is that value, whatever it is: Pitch 92 is not an
+	// escape (Andrew Davie's SpeakJet library, sj_write_byte)
+	wire two = (got_byte >= 8'd20 && got_byte <= 8'd26) || (got_byte >= 8'd28 && got_byte <= 8'd30);
 	logic push;
-	always_comb push = got && !scp && !esc && (got_byte != 8'h5C);
+	always_comb push = got && (arg || (!scp && !esc && (got_byte != 8'h5C)));
 	always_ff @(posedge clk) begin
 		abort_set <= 1'b0;
 		ready_set <= 1'b0;
 		if (reset) begin
 			scp <= 1'b0;
 			esc <= 1'b0;
+			arg <= 1'b0;
 		end else if (got) begin
-			if (esc) begin                               // the escape's control value
+			if (arg)                                     // a command's value
+				arg <= 1'b0;
+			else if (esc) begin                               // the escape's control value
 				esc <= 1'b0;
 				scp <= (got_byte == 8'h30);              // "\0" enters; anything else leaves
 			end else if (got_byte == 8'h5C)
@@ -104,7 +110,8 @@ module avox_rx #(
 					8'h56: ready_set <= 1'b1;            // V
 					default: ;
 				endcase
-			end
+			end else
+				arg <= two;                              // a two-byte command: its value next
 		end
 	end
 
