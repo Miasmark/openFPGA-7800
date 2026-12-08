@@ -43,3 +43,15 @@ Clocks a frame (mean / heaviest) on six demo worlds, about 70 frames each, the g
 | Crane | 18k | 18k | 18k | 16k | 16k |
 
 At 50 MHz the heaviest Showroom frame (482k) takes 9.6 ms.
+
+## The fit (`sim/gp/fit`, Quartus 21.1, 5CEBA4F23C8, the default parameters)
+
+| | |
+|---|---|
+| Logic | 1,680 ALMs (9% of the device), 1,288 registers |
+| DSP blocks | 3 (the 33 x 33 multiply) |
+| RAM | the register file (two copies) and the branch target buffer; the fit's 32 KB code RAM and 64 KB data RAM 96 more M10K |
+| Fmax | 70.9 MHz (slow 85C), 70.4 MHz (slow 0C): 70 MHz met in every corner |
+
+The longest path: execute's branch compare, through the redirect, to the code RAM's address. At 70 MHz the
+heaviest Showroom frame takes 6.9 ms.
