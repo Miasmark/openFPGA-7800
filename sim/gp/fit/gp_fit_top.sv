@@ -37,29 +37,21 @@ module gp_fit_top (
 	wire in_data = d_addr[31:16] == 16'h4000;
 	wire in_mark = d_addr[31:28] == 4'hE;
 
-	// the code RAM: port A fetches, port B is the data port's
-	logic [31:0] code [0:8191];
-	logic [31:0] code_b;
+	// the code RAM: port A fetches, port B is the data port's (Quartus's byte-enable template: packed bytes)
+	logic [3:0][7:0] code [0:8191];
+	logic     [31:0] code_b;
 	always_ff @(posedge clk) i_rdata <= code[i_addr[14:2]];
 	always_ff @(posedge clk) begin
-		if (d_req && in_code && d_we) begin
-			if (d_be[0]) code[d_addr[14:2]][7:0]   <= d_wdata[7:0];
-			if (d_be[1]) code[d_addr[14:2]][15:8]  <= d_wdata[15:8];
-			if (d_be[2]) code[d_addr[14:2]][23:16] <= d_wdata[23:16];
-			if (d_be[3]) code[d_addr[14:2]][31:24] <= d_wdata[31:24];
-		end
+		if (d_req && in_code && d_we)
+			for (int k = 0; k < 4; k++) if (d_be[k]) code[d_addr[14:2]][k] <= d_wdata[8 * k +: 8];
 		code_b <= code[d_addr[14:2]];
 	end
 
-	logic [31:0] data [0:16383];
-	logic [31:0] data_q;
+	logic [3:0][7:0] data [0:16383];
+	logic     [31:0] data_q;
 	always_ff @(posedge clk) begin
-		if (d_req && in_data && d_we) begin
-			if (d_be[0]) data[d_addr[15:2]][7:0]   <= d_wdata[7:0];
-			if (d_be[1]) data[d_addr[15:2]][15:8]  <= d_wdata[15:8];
-			if (d_be[2]) data[d_addr[15:2]][23:16] <= d_wdata[23:16];
-			if (d_be[3]) data[d_addr[15:2]][31:24] <= d_wdata[31:24];
-		end
+		if (d_req && in_data && d_we)
+			for (int k = 0; k < 4; k++) if (d_be[k]) data[d_addr[15:2]][k] <= d_wdata[8 * k +: 8];
 		data_q <= data[d_addr[15:2]];
 	end
 

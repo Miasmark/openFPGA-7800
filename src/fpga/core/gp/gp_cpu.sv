@@ -104,7 +104,6 @@ module gp_cpu #(
 	logic  [4:0] w_rd;
 	logic        w_wr;
 
-	logic [31:0] rf [1:31];
 	logic [63:0] cyc, ins;
 
 	// ---- holds and the redirect ---------------------------------------------
@@ -152,9 +151,9 @@ module gp_cpu #(
 
 	always_ff @(posedge clk) begin
 		pc_f <= i_addr;
-		if (rst || redirect) d_v <= 1'b0;
-		else if (!id_hold) begin
-			d_v    <= i_valid;
+		if (rst) d_v <= 1'b0;
+		else if (!id_hold) begin                // (a redirect never meets a hold: it kills what comes in)
+			d_v    <= i_valid && !redirect;
 			d_pc   <= pc_f;
 			d_insn <= i_rdata;
 			d_pt   <= f_pt;  d_hit <= f_hit;  d_ptgt <= f_ptgt;  d_ctr <= f_ctr;
@@ -206,10 +205,30 @@ module gp_cpu #(
 	assign hazard = d_v && e_v && (e_ld || e_mul) && e_rd != 5'd0 &&
 	                ((use1 && drs1 == e_rd) || (use2 && drs2 == e_rd));
 
-	// the register file, with the write-back stage's result passed straight through
+	// the register file: two copies (a read port each), read as the instruction comes in from the fetch (its word's
+	// register fields the address; while decode holds, its own, every clock), so the values are there in decode.
+	// Passed straight through: the write-back stage's result (written at the next edge) and the write made at the
+	// edge the read was taken at (the RAM gives the word from before it)
 	wire        w_we = w_v && w_wr;
-	wire [31:0] rv1 = drs1 == 5'd0 ? 32'd0 : (w_we && w_rd == drs1) ? w_val : rf[drs1];
-	wire [31:0] rv2 = drs2 == 5'd0 ? 32'd0 : (w_we && w_rd == drs2) ? w_val : rf[drs2];
+	wire  [4:0] ra1 = id_hold ? d_insn[19:15] : i_rdata[19:15];
+	wire  [4:0] ra2 = id_hold ? d_insn[24:20] : i_rdata[24:20];
+	logic [31:0] rf1 [0:31], rf2 [0:31];
+	logic [31:0] rq1, rq2, lw_val;
+	logic  [4:0] lw_rd;
+	logic        lw_we;
+	always_ff @(posedge clk) begin
+		if (w_we) begin
+			rf1[w_rd] <= w_val;
+			rf2[w_rd] <= w_val;
+		end
+		rq1    <= rf1[ra1];
+		rq2    <= rf2[ra2];
+		lw_we  <= w_we;
+		lw_rd  <= w_rd;
+		lw_val <= w_val;
+	end
+	wire [31:0] rv1 = drs1 == 5'd0 ? 32'd0 : (w_we && w_rd == drs1) ? w_val : (lw_we && lw_rd == drs1) ? lw_val : rq1;
+	wire [31:0] rv2 = drs2 == 5'd0 ? 32'd0 : (w_we && w_rd == drs2) ? w_val : (lw_we && lw_rd == drs2) ? lw_val : rq2;
 
 	// ---- execute ----------------------------------------------------------------
 	wire m_we = m_v && m_wr;
@@ -424,7 +443,6 @@ module gp_cpu #(
 			w_rd   <= m_rd; w_wr <= m_wr;
 			w_val  <= m_ld ? ld_res : m_mul ? mul_res : m_alu;
 		end
-		if (w_we) rf[w_rd] <= w_val;
 	end
 
 	always_ff @(posedge clk) begin
