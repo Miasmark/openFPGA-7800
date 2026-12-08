@@ -1,0 +1,44 @@
+name: Geometry CPU fit
+
+# gp_cpu alone on the Pocket's FPGA (sim/gp/fit): its size and how fast it can run. Not the core's build.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - src/fpga/core/gp/**
+      - sim/gp/fit/**
+      - .github/workflows/gp_fit.yml
+
+jobs:
+  fit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Quartus compile and timing
+        run: |
+          docker run --rm -v "$PWD:/build" -w /build/sim/gp/fit raetro/quartus:21.1 \
+            sh -c 'quartus_sh --flow compile gp_fit && quartus_sta -t report.tcl'
+          sudo chown -R "$(id -u):$(id -g)" sim/gp/fit
+
+      - name: Summary
+        working-directory: sim/gp/fit
+        run: |
+          {
+            echo '```'
+            cat output_files/gp_fit.fit.summary
+            echo
+            grep -A12 "Fmax Summary" output_files/gp_fit.sta.rpt || true
+            echo
+            cat output_files/gp_fit.sta.summary
+            for f in output_files/worst_paths_*.txt; do echo "== $f"; head -40 "$f"; done
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gp_fit_reports
+          path: |
+            sim/gp/fit/output_files/*.rpt
+            sim/gp/fit/output_files/*.summary
+            sim/gp/fit/output_files/worst_*.txt

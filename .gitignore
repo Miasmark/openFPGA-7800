@@ -36,3 +36,8 @@ bupchip.mif
 dist/Cores/Miasmark.7800/licenses/
 # Python bytecode
 __pycache__/
+# the geometry CPU's standalone fit (sim/gp/fit)
+sim/gp/fit/db/
+sim/gp/fit/incremental_db/
+sim/gp/fit/output_files/
+sim/gp/fit/*.qws
