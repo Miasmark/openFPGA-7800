@@ -1,0 +1,17 @@
+# The AstroCart math unit's fit (am_fit_top.sv) on the Pocket's FPGA, with the core's own settings (src/fpga/ap_core.qsf)
+set_global_assignment -name FAMILY "Cyclone V"
+set_global_assignment -name DEVICE 5CEBA4F23C8
+set_global_assignment -name TOP_LEVEL_ENTITY am_fit_top
+set_global_assignment -name VERILOG_FILE astromath.v
+set_global_assignment -name SYSTEMVERILOG_FILE am_fit_top.sv
+set_global_assignment -name SDC_FILE am_fit.sdc
+set_global_assignment -name OPTIMIZATION_MODE "HIGH PERFORMANCE EFFORT"
+set_global_assignment -name OPTIMIZATION_TECHNIQUE SPEED
+set_global_assignment -name ADV_NETLIST_OPT_SYNTH_WYSIWYG_REMAP ON
+set_global_assignment -name PRE_MAPPING_RESYNTHESIS ON
+set_global_assignment -name PHYSICAL_SYNTHESIS_COMBO_LOGIC ON
+set_global_assignment -name PHYSICAL_SYNTHESIS_REGISTER_DUPLICATION ON
+set_global_assignment -name PHYSICAL_SYNTHESIS_REGISTER_RETIMING ON
+set_global_assignment -name FITTER_EFFORT "AUTO FIT"
+set_global_assignment -name SEED 3
+set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files

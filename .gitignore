@@ -41,3 +41,9 @@ sim/gp/fit/db/
 sim/gp/fit/incremental_db/
 sim/gp/fit/output_files/
 sim/gp/fit/*.qws
+# the math unit's standalone fit (sim/math/fit)
+sim/math/fit/db/
+sim/math/fit/incremental_db/
+sim/math/fit/output_files/
+sim/math/fit/astromath.v
+sim/math/fit/*.qws

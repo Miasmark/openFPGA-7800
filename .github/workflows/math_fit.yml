@@ -1,0 +1,48 @@
+name: Math unit fit
+
+# The AstroCart math unit (astromath.v, GPL-3.0, fetched at a pinned commit and not kept here) alone on the Pocket's
+# FPGA (sim/math/fit): its size and how fast it can run. Not the core's build.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - sim/math/fit/**
+      - .github/workflows/math_fit.yml
+
+env:
+  ASTROCART_REPO: https://github.com/jasonfrowe/Atari_AstroCart_v4
+  ASTROCART_REV: a0eae5f
+
+jobs:
+  fit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch astromath.v
+        run: |
+          git clone -q "$ASTROCART_REPO" "$RUNNER_TEMP/astrocart"
+          git -C "$RUNNER_TEMP/astrocart" checkout -q "$ASTROCART_REV"
+          cp "$RUNNER_TEMP/astrocart/rtl/math/astromath.v" sim/math/fit/
+
+      - name: Quartus compile and timing
+        run: |
+          docker run --rm -v "$PWD:/build" -w /build/sim/math/fit raetro/quartus:21.1 \
+            sh -c 'quartus_sh --flow compile am_fit && quartus_sta -t report.tcl'
+          sudo chown -R "$(id -u):$(id -g)" sim/math/fit
+
+      - name: Summary
+        working-directory: sim/math/fit
+        run: |
+          {
+            echo '```'
+            cat output_files/am_fit.fit.summary
+            echo
+            grep -A12 "Fmax Summary" output_files/am_fit.sta.rpt || true
+            echo
+            cat output_files/am_fit.sta.summary
+            grep -B2 -A20 "Fitter Resource Usage Summary" output_files/am_fit.fit.rpt | head -60 || true
+            for f in output_files/worst_paths_*.txt; do echo "== $f"; head -30 "$f"; done
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
