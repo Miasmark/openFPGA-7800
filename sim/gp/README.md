@@ -1,7 +1,7 @@
 # The geometry CPU (gp_cpu)
 
 `src/fpga/core/gp/gp_cpu.sv`: an RV32IM CPU in five stages, meant to run the TRIXIE geometry (the cart's
-`trixie_geom.c` and `trixie_wload.c`, unchanged C) inside the core. It is not yet part of the core's build.
+`trixie_geom.c` and `trixie_wload.c`, unchanged C: the copies in `src/fpga/core/trixie/fw/geom`) inside the core. It is not yet part of the core's build.
 
 | Parameter | Default | |
 |---|---|---|
@@ -20,8 +20,8 @@ Needs Verilator and Python's `unicorn`; for step 3, the RISC-V GCC (`riscv64-unk
 1. `tb_gp` built in five configurations (`DIV_BITS`, `BTB_BITS`, `DIV_EARLY`): 1 0 0, 1 0 1, 2 0 1, 1 8 1, 2 8 1.
 2. `randtest.py`: N random programs (default 200) on each build, against Unicorn (QEMU's RV32IM), without wait
    states and with the ports held at random: every instruction's result in order, and the data memory at the end.
-3. With `TRIXIE` (the geometry's sources) and `DEMOS` (a directory of `mkin.py`'s inputs): the test program
-   (`fw/`) on the host (the reference digests), on `model.py` (the clock model the CPU was sized with) and on every
+3. With `DEMOS` (a directory of `mkin.py`'s inputs): the test program (`fw/`, with the engine in
+   `src/fpga/core/trixie/fw/geom`, or `TRIXIE`'s directory) on the host (the reference digests), on `model.py` (the clock model the CPU was sized with) and on every
    build. Each build must give the host's digests and the model's instruction counts; the builds without the buffer
    the model's clocks exactly, frame by frame.
 

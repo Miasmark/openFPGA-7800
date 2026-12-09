@@ -4,8 +4,8 @@
 #   1  tb_gp built in five configurations (DIV_BITS BTB_BITS DIV_EARLY): 1 0 0 and 1 0 1 and 2 0 1 (no branch target
 #      buffer: the model's clocks exactly), 1 8 1 and 2 8 1 (the buffer)
 #   2  randtest.py: N random programs (default 200) on each, against Unicorn, with and without wait states
-#   3  with TRIXIE (a directory holding trixie_geom.c, trixie_geom.h, trixie_wload.c and trixie_world.h) and DEMOS
-#      (a directory of mkin.py's *.in): the geometry test program (fw/) built for RV32IM and for the host; each demo
+#   3  with DEMOS (a directory of mkin.py's *.in): the geometry test program (fw/, with the engine in
+#      src/fpga/core/trixie/fw/geom, or TRIXIE's) built for RV32IM and for the host; each demo
 #      on the host (the digests), on the model (each configuration without the buffer) and on every build: the same
 #      digests as the host's, the same instructions a frame as the model's, and without the buffer the same clocks
 # Exit 0 when every check passes. WORK=DIR keeps the builds (default sim/work_gp).
@@ -28,8 +28,9 @@ TBS=$(for c in $CFGS; do echo "$W/obj_$c/tb_gp"; done)
 # shellcheck disable=SC2086
 if python3 "$here/randtest.py" $TBS --n "$N" --work "$W/rand"; then echo "ok    random programs"; else fail=1; fi
 
-if [ -z "${TRIXIE:-}" ] || [ -z "${DEMOS:-}" ]; then
-    echo "SKIP  the geometry (TRIXIE and DEMOS not set)"; exit $fail
+TRIXIE=${TRIXIE:-$top/src/fpga/core/trixie/fw/geom}
+if [ -z "${DEMOS:-}" ]; then
+    echo "SKIP  the geometry (DEMOS not set)"; exit $fail
 fi
 CC=${RVCC:-riscv64-unknown-elf-gcc}
 $CC -march=rv32im -mabi=ilp32 -O2 -ffreestanding -fno-builtin -nostdlib -I"$here/fw/inc" -I"$TRIXIE" \
