@@ -21,6 +21,19 @@ it has no room (90% of the ALMs).
 - **The clock.** Everything runs on `clk_sdram`, 57.27 MHz (4 x `clk_sys`; the cart's FPGA runs at 57.38). The
   heaviest demo frame, Showroom's, takes 480k clocks from the scene to the picture: 8.4 ms.
 - **The console's RESET** does not reset TRIXIE (as on the cart): a new image or the PLL does.
+- **The fit** (the build workflow's `7800only_trixie`, run 48212160632, seed 3, tree e1903f4), against the 7800-only
+  build without TRIXIE (`tools/variant_7800only.py`'s figures):
+
+  | | 7800-only | with TRIXIE |
+  |---|---|---|
+  | ALMs | 12,576 (68%) | 15,587 (84%) |
+  | RAM blocks | 100 | 298 of 308 (97%) |
+  | DSP blocks | 43 | 47 |
+  | `clk_sdram` worst setup (slow 85C) | +3.114 ns | +1.794 ns |
+
+  Timing is met in every corner. The RAM is the tight resource: 10 blocks are left. The processor's RAM (128
+  blocks) and ROM (32) are most of TRIXIE's 198; the arena or the scratch could be made smaller if another block
+  (the AstroCart math unit) needs room.
 
 | Here | What | Where from |
 |---|---|---|
