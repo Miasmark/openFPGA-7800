@@ -3,6 +3,7 @@
 #   its firmware's geometry engine -> src/fpga/core/trixie/fw/geom/ (trixie_geom.c, trixie_geom.h, trixie_wload.c,
 #                                     trixie_world.h)
 #   its reference rasterizer       -> tools/trixie/rast.py
+#   its display list layout        -> tools/trixie/layout.py
 # (src/fpga/core/trixie/trixie_u.v is the cart's rasterizer with its format chosen at run time: not a copy.)
 #   tools/trixie/sync.sh CART [--check]
 # CART: a checkout of the cart's repository. --check: only report which copies differ (exit 1 if any).
@@ -13,7 +14,8 @@ pairs="firmware/trixie/trixie_geom.c:src/fpga/core/trixie/fw/geom/trixie_geom.c
 firmware/trixie/trixie_geom.h:src/fpga/core/trixie/fw/geom/trixie_geom.h
 firmware/trixie/trixie_wload.c:src/fpga/core/trixie/fw/geom/trixie_wload.c
 firmware/trixie/trixie_world.h:src/fpga/core/trixie/fw/geom/trixie_world.h
-tools/trixie/rast.py:tools/trixie/rast.py"
+tools/trixie/rast.py:tools/trixie/rast.py
+tools/trixie/layout.py:tools/trixie/layout.py"
 diff=0
 for p in $pairs; do
     s=${p%%:*}; d=${p#*:}
