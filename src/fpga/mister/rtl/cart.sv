@@ -270,6 +270,8 @@ always_ff @(posedge clk_sys) if (pclk1) begin
 			hardware_map <= '{3'd0, 3'd0, 3'd0, 3'd0, 3'd0, 3'd0, 3'd0, 3'd0, 3'd1, 3'd1, 3'd1, 3'd1, 3'd1, 3'd1, 3'd1, 3'd1};
 		else if (cart_size <= 32'hC000) // A7848
 			hardware_map <= '{3'd0, 3'd0, 3'd0, 3'd0, 3'd1, 3'd1, 3'd1, 3'd1, 3'd1, 3'd1, 3'd1, 3'd1, 3'd1, 3'd1, 3'd1, 3'd1};
+		else if (cart_size <= 32'hD000) // A7852 (Pocket): $3000-$FFFF, where the High Score Cart's ROM would be
+			hardware_map <= '{3'd0, 3'd0, 3'd0, 3'd1, 3'd1, 3'd1, 3'd1, 3'd1, 3'd1, 3'd1, 3'd1, 3'd1, 3'd1, 3'd1, 3'd1, 3'd1};
 		address_offset <= cart_size <= 32'h10000 ? 32'h10000 - cart_size : 32'd0;
 		bank_type <= 3'd2;
 	end
@@ -795,7 +797,10 @@ always @(posedge clk_sys) begin
 end
 
 assign hsc_ram_cs = address_in[15:11] == 5'd2 && hsc_en;
-wire hsc_rom_cs = address_in[15:12] == 4'd3 && hsc_en;
+// (Pocket) A 52K linear image has its own ROM at $3000-$3FFF: the High Score
+// Cart's ROM gives way to it there (its RAM at $1000-$17FF stays).
+wire linear52 = bank_type == 3'd2 && cart_size > 32'hC000;
+wire hsc_rom_cs = address_in[15:12] == 4'd3 && hsc_en && !linear52;
 
 `ifdef EXTERNAL_FIRMWARE
 spram #(

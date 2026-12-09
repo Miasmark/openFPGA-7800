@@ -32,7 +32,11 @@ Everything the MiSTer core does for 7800 cartridges, except as noted below:
 - The whole 7800 retail library. A78 headers are parsed exactly as MiSTer
   parses them: mappers (SuperGame, Activision, Absolute, Souper, bankset, XM,
   and others), POKEY at $450/$4000, dual POKEY, YM2151, Covox, and the
-  high score cartridge.
+  high score cartridge. Images up to 4 MB (the Pocket's cartridge slot).
+- **52K linear images** (Pocket only): an unbanked image of 48-52K sits at
+  $3000-$FFFF, $3000-$3FFF being where the high score cartridge's ROM would
+  be; for such an image the cartridge's ROM wins there (the HSC's RAM at
+  $1000-$17FF stays).
 - 2600 cartridges (`.a26`, `.bin`), with MiSTer's bankswitch auto-detection,
   and from 2.2.1 the ARM-based schemes too (next item).
 - **2600 ARM cartridges** (from 2.2.1): DPC+ and the CDF family (CDF, CDFJ

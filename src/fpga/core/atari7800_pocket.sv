@@ -1329,7 +1329,10 @@ wire  [7:0] fn_do;
 // 0 or 'B' 160B, 'G' the segmented canvas, 'A' 160A, 'W' 320B; lower case: the
 // game needs its own world) gets the geometry processor and the rasterizer.
 // Its world is the one embedded in the image ("TRXE" at bytes 92-95, its
-// offset in the ROM data at 96-99, big-endian), or the built-in one.
+// offset in the ROM data at 96-99, big-endian), inside the cartridge or
+// appended past the size its header declares, or the built-in one. Any
+// mapper the core has (linear, SuperGame, ...): MARIA's reads of TRIXIE's
+// window are TRIXIE's whatever the 6502 sees there.
 wire        maria_dma, tx_oe;
 wire  [7:0] tx_do;
 `ifdef POCKET_TRIXIE
@@ -1350,6 +1353,14 @@ always @(*) begin
 	endcase
 end
 wire trx_on = cart_is_7800 && ~tia_mode && trx_sig == "TRX" && trx_valid;
+// The ROM data's bytes as downloaded, not the cartridge's extent: the world
+// may be appended past the size the header declares (as the BupChip's ARSC
+// block is), where it is no part of the cartridge but still the image's
+reg  [24:0] trx_dl_len = 25'd0;
+always @(posedge clk_sys) begin
+	if (cart_download && ~old_cart_download) trx_dl_len <= 25'd0;
+	else if (cart_download && ioctl_wr && cart_is_7800 && ioctl_addr >= 25'd128) trx_dl_len <= cart_write_addr + 25'd1;
+end
 
 trixie_bus trixie
 (
@@ -1362,7 +1373,7 @@ trixie_bus trixie
 	.embed     (trx_loc == "TRXE"),
 	.need      (trx_need),
 	.embed_off (trx_off),
-	.rom_size  (cart_size),
+	.rom_size  ({7'd0, trx_dl_len}),
 	.img_done  (cart_loaded & ~cart_download),
 	.dl_we     (cart_download & ioctl_wr & cart_is_7800 & (ioctl_addr >= 25'd128)),
 	.dl_off    (cart_write_addr),

@@ -382,6 +382,10 @@ def check(log, build, audfs, only=None):
     need(b, r"HSC word 5 = 11223344, bytes 20\.\.23 = 11 22 33 44 \(expect 11223344 / 11 22 33 44\)", "A78 load")
     if not b or not any(tone_ok(x, 7) for x in b):
         bad.append("A78 load: no tone AUDF0=7 with ratio 0.990-1.010")
+    h, b = L.section("-- load a 52K linear A78")
+    need(b, r"LOAD 53376 bytes, header ATARI, cart_is_7800=1, cart_size=53248, tia_mode=0, payload mismatches=0", "52K A78 load")
+    if not b or not any(tone_ok(x, 7) for x in b):
+        bad.append("52K A78 load: no tone AUDF0=7 with ratio 0.990-1.010 (the program at $3000 did not run)")
     h, b = L.section("-- load a headerless 2600 image")
     need(b, r"LOAD 4096 bytes, header .*, cart_is_7800=0, cart_size=4096, tia_mode=1, payload mismatches=0", "2600 load")
     if not b or not any(tone_ok(x, 14) for x in b):

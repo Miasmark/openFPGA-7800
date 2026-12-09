@@ -285,6 +285,10 @@ ln -sfn "$RTL/mem0.hex" rtl/mem0.hex     # upstream's built-in image: no tone
 python3 "$HERE/make_a78.py" 7 > load_test.a78
 sim ./obj_load/vtb +image=load_test.a78 +audf=7 $(fp load_a78) | grep -E "LOAD|TONE|HSC"
 
+echo "-- load a 52K linear A78 (\$3000-\$FFFF; its program starts at \$3000):"
+python3 "$HERE/make_a78.py" 7 --linear52 > load_test52.a78
+sim ./obj_load/vtb +image=load_test52.a78 +audf=7 $(fp load_a78_52) | grep -E "LOAD|TONE"
+
 echo "-- load a headerless 2600 image (4 KiB):"
 python3 "$HERE/tone_test.py" 14 2600 | head -4096 | python3 -c "import sys;sys.stdout.buffer.write(bytes(int(l,16) for l in sys.stdin))" > load_test.a26
 # grep -a: the LOAD line prints the image's first bytes as its header, raw;

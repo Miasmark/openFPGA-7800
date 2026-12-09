@@ -14,6 +14,14 @@ it has no room (90% of the ALMs).
   world is the one embedded in the image (`"TRXE"` at bytes 92-95, its offset in the ROM data at 96-99, big-endian:
   the cart's `trxembed.py` writes them), or, for an upper-case letter without one, the built-in world. A world beside
   the image (`<game>.trx`, as the cart also takes) is not read: the Pocket gives the core one file.
+- **Where the world is.** Anywhere in the image's ROM data: inside the cartridge (in a bank the game never switches
+  in, if it likes), or **appended past the ROM size the header declares**, as the BupChip's music is: then it is no
+  part of the cartridge and its mapper is as without it (the header must declare the ROM's size; 0 would make the
+  whole file cartridge). `tools/trixie/trxappend.py GAME.a78 WORLD.trx OUT.a78` appends one and writes the locator.
+  The core keeps the bytes of the world as they download, whatever the mapper, and checks the world against the
+  bytes downloaded, not the cartridge's extent.
+- **Any mapper.** Linear (52K too), SuperGame, BankSet: MARIA's reads of TRIXIE's window are TRIXIE's whatever the
+  6502 sees there (a bank, RAM). (The cart's loader takes linear and BankSet images only.)
 - **The bus** (`trixie_bus.sv`): the 6502's writes to `$0500-$057F` and the image's bytes cross from `clk_sys` by
   toggles; MARIA's reads of the window and the 6502's of `$0540` are answered through `top.sv`'s `tx_oe` / `tx_do`,
   ahead of the FujiNet mailbox, from `clk_sdram` registers ready three `clk_sdram` after the address (the bus takes
@@ -50,6 +58,10 @@ The processor's memory: 32 KB of ROM, 128 KB of RAM (64 KB the world's arena, 62
 and then the engine's work and its triangles, 2 KB the stack). An embedded world is kept up to 63,488 bytes and
 converted into at most 64 KB (every demo world fits; the largest, Showroom, is 50,924 bytes). The cart takes worlds up
 to 98,304 bytes.
+
+Showroom, whose 50,924-byte world does not fit its 32K image, runs appended (`trxappend.py`) and as a 128K SuperGame
+image with its world in a bank the game never switches in; Hello B as a 52K linear image with its world at $3000: every
+picture equal to the host's.
 
 `sim/trixie/core_run.sh IMAGE.a78 ...` runs games through the whole core (`tb_load`, `+trixielog`) and checks every
 picture the core swapped in against the host (`sim/trixie/core_check.py`); `DUMP=N` keeps N video frames as PNG.
