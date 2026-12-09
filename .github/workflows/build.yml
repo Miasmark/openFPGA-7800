@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       variant:
-        description: "release, or 7800only (tools/variant_7800only.py: no 2600 cartridge logic, no DARIA)"
+        description: "release, 7800only (tools/variant_7800only.py: no 2600 cartridge logic, no DARIA), or 7800only_trixie (the same with TRIXIE)"
         type: choice
-        options: [ release, 7800only ]
+        options: [ release, 7800only, 7800only_trixie ]
         default: release
 
 # Quartus runs in the raetro/quartus:21.1 image through docker run. The job
@@ -24,6 +24,10 @@ jobs:
       - name: Set up the 7800-only build
         if: inputs.variant == '7800only'
         run: python3 tools/variant_7800only.py
+
+      - name: Set up the 7800-only build with TRIXIE
+        if: inputs.variant == '7800only_trixie'
+        run: python3 tools/variant_7800only.py --trixie
 
       - name: Quartus compile
         run: |
@@ -49,5 +53,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Atari7800_Pocket${{ inputs.variant == '7800only' && '_7800only' || '' }}
+          name: Atari7800_Pocket${{ inputs.variant == '7800only' && '_7800only' || inputs.variant == '7800only_trixie' && '_7800only_trixie' || '' }}
           path: release/*.zip

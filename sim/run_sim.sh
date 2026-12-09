@@ -11,6 +11,8 @@
 #                  default: as ap_core.qsf sets it. Needs DARIA off, and is
 #                  for single cases (BUILD_TOP): the 2600 cases of a whole
 #                  run expect the 2600 core's behaviour
+#   TRIXIE=1       POCKET_TRIXIE: the TRIXIE block (src/fpga/core/trixie), for
+#                  single cases (BUILD_TOP)
 #   BUP_DEBUG=0|1, BUPCHIP=0, SRAM=0, POKEY=watson: as below
 #   BIOS=FILE      the 7800 BIOS for the BIOS boot tests (below)
 #   BUPFW=FILE     the BupChip firmware (default src/fpga/mister/rtl/bupchip.hex)
@@ -170,6 +172,13 @@ if [ "${NO_2600:-$QSF_NO_2600}" = 1 ]; then
 	[ "$DARIA_ON" = 1 ] && { echo "run_sim.sh: NO_2600=1 needs DARIA=0" >&2; exit 1; }
 	BUP_DEFS="$BUP_DEFS -DPOCKET_NO_2600"
 	SRCS+=("$FPGA/core/cart2600_stub.sv")
+fi
+# TRIXIE (POCKET_TRIXIE, src/fpga/core/trixie): TRIXIE=1 builds it in; the
+# geometry processor's ROM comes from trixie_fw.hex in simulation.
+if [ "${TRIXIE:-0}" = 1 ]; then
+	BUP_DEFS="$BUP_DEFS -DPOCKET_TRIXIE -DTRIXIE_FW_HEX=\"$FPGA/core/trixie/trixie_fw.hex\""
+	SRCS+=("$FPGA/core/gp/gp_cpu.sv" "$FPGA/core/trixie/tx_ram.sv" "$FPGA/core/trixie/trixie_u.v"
+	       "$FPGA/core/trixie/trixie_pocket.sv" "$FPGA/core/trixie/trixie_bus.sv")
 fi
 # Fix B's P2 assertion in the benches (docs/daria_step7/plan.md P2): on when
 # sram_ctrl.sv has Fix B's two requests, m_new and t_new, and the build has

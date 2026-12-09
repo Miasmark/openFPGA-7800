@@ -31,6 +31,12 @@ set_clock_groups -asynchronous \
 # clk_sdram periods after it is captured, never on the next clk_sys edge.
 set_multicycle_path -setup 2 -from [get_registers {*|sdram:sdram|*}] -to [get_clocks $clk_sys]
 set_multicycle_path -hold  1 -from [get_registers {*|sdram:sdram|*}] -to [get_clocks $clk_sys]
+# TRIXIE (POCKET_TRIXIE): trixie_bus's answer (oe, dout) on clk_sdram is ready
+# three clk_sdram after the address, which the bus holds, and is taken where
+# the SDRAM byte is, at the second clk_sys edge after the address
+# (core/trixie/trixie_bus.sv).
+set_multicycle_path -setup 2 -from [get_registers -nowarn {*|trixie_bus:trixie|oe *|trixie_bus:trixie|dout[*]}] -to [get_clocks $clk_sys]
+set_multicycle_path -hold  1 -from [get_registers -nowarn {*|trixie_bus:trixie|oe *|trixie_bus:trixie|dout[*]}] -to [get_clocks $clk_sys]
 
 # The APF data loader (clk_sdram) changes write_addr / write_data on the same
 # edge its write strobe rises, then holds them for at least ten clk_sdram

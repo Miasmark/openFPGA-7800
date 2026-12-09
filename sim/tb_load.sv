@@ -940,6 +940,73 @@ module tb_load;
 		end
 	end
 
+	// ---------------- TRIXIE (POCKET_TRIXIE; +trixielog) ----------------
+	// Each scene the geometry processor takes (its write that clears the
+	// scene's flag: the 64 bytes then) to trixie_scenes.hex, and each picture
+	// as the rasterizer swaps it in to trixie_pics.bin: the byte its buffer
+	// was cleared to, then the buffer's 15,360 bytes (row by row; 160A uses
+	// the first 7,680). sim/trixie/core_check.py compares them with the
+	// geometry on the host.
+`ifdef POCKET_TRIXIE
+	int tx_sf = 0, tx_pf = 0, tx_served = 0, tx_shown = 0;
+	logic [7:0] tx_clr [0:1] = '{8'h00, 8'h00};
+	initial if ($test$plusargs("trixielog")) begin
+		tx_sf = $fopen("trixie_scenes.hex", "w");
+		tx_pf = $fopen("trixie_pics.bin", "wb");
+	end
+	always @(posedge clk_sdram) if (tx_sf != 0) begin
+		if (dut.trixie.u_tx.io_wr && dut.trixie.u_tx.d_addr[7:2] == 6'd16) begin
+			for (int i = 0; i < 64; i++) $fwrite(tx_sf, "%02x", dut.trixie.u_tx.scene[i]);
+			$fwrite(tx_sf, "\n");
+			tx_served++;
+		end
+		// a clear: the back buffer's (front ? fb0 : fb1) byte
+		if (dut.trixie.u_tx.cl) tx_clr[dut.trixie.u_tx.u_raster.front ? 0 : 1] <= dut.trixie.u_tx.clr_byte;
+		if (dut.trixie.u_tx.fl) begin
+			automatic int b = dut.trixie.u_tx.u_raster.front ? 0 : 1;
+			$fwrite(tx_pf, "%c", tx_clr[b]);
+			for (int i = 0; i < 15360; i++)
+				$fwrite(tx_pf, "%c", b == 0 ? dut.trixie.u_tx.u_raster.fb0[i] : dut.trixie.u_tx.u_raster.fb1[i]);
+			tx_shown++;
+		end
+	end
+	// MARIA's reads TRIXIE answered (the bus's byte as she takes it), and the 6502's of $0540
+	longint tx_mreads = 0, tx_mlit = 0, tx_creads = 0, tx_latch = 0, tx_latch_nz = 0, tx_latch_ne = 0, tx_latch_txnz = 0;
+	longint tx_px = 0, tx_px_lit = 0;
+	always @(posedge clk_sys) if (tx_sf != 0 && ce_pix && !HBlank && !VBlank) begin
+		tx_px++;
+		if ({R, G, B} != 24'd0) tx_px_lit++;
+	end
+	logic   tx_oe_q = 1'b0;
+	always @(posedge clk_sys) if (tx_sf != 0) begin
+		tx_oe_q <= dut.tx_oe;
+		if (dut.tx_oe && !tx_oe_q) begin
+			if (dut.maria_dma) tx_mreads++;
+			else tx_creads++;
+		end
+		if (dut.tx_oe && dut.maria_dma && dut.tx_do != 8'h00) tx_mlit++;
+		// MARIA's latches of a graphics byte TRIXIE answers: what the bus gave her, and TRIXIE's byte then
+		if (dut.main.maria_inst.latch_byte && dut.maria_dma && dut.tx_oe) begin
+			tx_latch++;
+			if (dut.main.maria_inst.d_in != 8'h00) tx_latch_nz++;
+			if (dut.main.maria_inst.d_in != dut.tx_do) tx_latch_ne++;
+			if (dut.tx_do != 8'h00) tx_latch_txnz++;
+		end
+	end
+	final if (tx_sf != 0) begin
+		$fclose(tx_sf); $fclose(tx_pf);
+		$display("TRIXIE scenes served %0d, pictures shown %0d, processor status %08x", tx_served, tx_shown,
+			dut.trixie.u_tx.gp_status);
+		$display("TRIXIE MARIA reads answered %0d (clk_sys cycles with a byte not zero: %0d), the 6502's reads of $0540 %0d", tx_mreads, tx_mlit, tx_creads);
+		$display("TRIXIE MARIA's latches TRIXIE answered %0d: the bus's byte not zero %0d, not TRIXIE's %0d (TRIXIE's not zero %0d)",
+			tx_latch, tx_latch_nz, tx_latch_ne, tx_latch_txnz);
+		$display("TRIXIE pixels out %0d, not black %0d", tx_px, tx_px_lit);
+		$write("TRIXIE MARIA's colours:");
+		for (int i = 0; i < 25; i++) $write(" %02x", dut.main.maria_inst.color_map[i]);
+		$write("; CTRL %02x\n", dut.main.maria_inst.ctrl);
+	end
+`endif
+
 	// ---------------- frame capture (+dump=N: write N frames as PPM) --------
 	int dump_frames = 0, dumped = 0, fx = 0, fy = 0, line_px = 0, dump_at = 0, fire_at = 0, fire_at2 = 0, reset_at = 0;
 	logic capture = 0, old_vs2 = 0, old_hb2 = 1;

@@ -245,6 +245,9 @@ end
 ////////////////////////////  CART HEADER  ////////////////////////////////
 
 reg  [39:0] cart_header;
+reg  [23:0] trx_sig = 24'd0;
+reg   [7:0] trx_letter = 8'd0;
+reg  [31:0] trx_loc = 32'd0, trx_off = 32'd0;
 reg  [15:0] cart_flags;
 reg   [7:0] cart_region, cart_save, cart_xm, header_mapper, header_version;
 reg   [7:0] joy0_type, joy1_type;
@@ -326,6 +329,19 @@ always @(posedge clk_sys) begin
 			'd58: cart_save <= ioctl_dout;   // bit 0 = high score cart, bit 1 = savekey
 			'd63: cart_xm <= ioctl_dout;     // 1 = Has XM
 			'd64: header_mapper <= ioctl_dout;
+			// TRIXIE (core/trixie): "TRX" and the mode letter, the embedded world's locator
+			'd59: trx_sig[23:16] <= ioctl_dout;
+			'd60: trx_sig[15:8] <= ioctl_dout;
+			'd61: trx_sig[7:0] <= ioctl_dout;
+			'd62: trx_letter <= ioctl_dout;
+			'd92: trx_loc[31:24] <= ioctl_dout;
+			'd93: trx_loc[23:16] <= ioctl_dout;
+			'd94: trx_loc[15:8] <= ioctl_dout;
+			'd95: trx_loc[7:0] <= ioctl_dout;
+			'd96: trx_off[31:24] <= ioctl_dout;
+			'd97: trx_off[23:16] <= ioctl_dout;
+			'd98: trx_off[15:8] <= ioctl_dout;
+			'd99: trx_off[7:0] <= ioctl_dout;
 			default: ;
 		endcase
 	end else if (old_cart_download) begin
@@ -1307,6 +1323,67 @@ wire [19:0] fn_stg_addr, fn_stg_size;
 wire  [7:0] fn_stg_data;
 wire        bus_phi2, bus_cs_cart, fn_oe;
 wire  [7:0] fn_do;
+
+// TRIXIE (POCKET_TRIXIE, with POCKET_SRAM; core/trixie/README.md): a game whose
+// header has "TRX" at bytes 59-61 and a mode letter at 62 (the TRIXIE cart's:
+// 0 or 'B' 160B, 'G' the segmented canvas, 'A' 160A, 'W' 320B; lower case: the
+// game needs its own world) gets the geometry processor and the rasterizer.
+// Its world is the one embedded in the image ("TRXE" at bytes 92-95, its
+// offset in the ROM data at 96-99, big-endian), or the built-in one.
+wire        maria_dma, tx_oe;
+wire  [7:0] tx_do;
+`ifdef POCKET_TRIXIE
+reg   [1:0] trx_mode;
+reg         trx_seg, trx_need, trx_valid;
+always @(*) begin
+	{trx_valid, trx_mode, trx_seg, trx_need} = {1'b1, 2'd3, 1'b0, 1'b0};
+	case (trx_letter)
+		8'h00, "B": ;
+		"b":        trx_need = 1'b1;
+		"G":        trx_seg = 1'b1;
+		"g":        {trx_seg, trx_need} = 2'b11;
+		"A":        trx_mode = 2'd1;
+		"a":        {trx_mode, trx_need} = {2'd1, 1'b1};
+		"W":        trx_mode = 2'd2;
+		"w":        {trx_mode, trx_need} = {2'd2, 1'b1};
+		default:    trx_valid = 1'b0;     // (the retired 'S' and 's' among them)
+	endcase
+end
+wire trx_on = cart_is_7800 && ~tia_mode && trx_sig == "TRX" && trx_valid;
+
+trixie_bus trixie
+(
+	.clk_sdram (clk_sdram),
+	.clk_sys   (clk_sys),
+	.rst_sys   (cart_download | ~pll_locked),
+	.on        (trx_on),
+	.mode      (trx_mode),
+	.seg       (trx_seg),
+	.embed     (trx_loc == "TRXE"),
+	.need      (trx_need),
+	.embed_off (trx_off),
+	.rom_size  (cart_size),
+	.img_done  (cart_loaded & ~cart_download),
+	.dl_we     (cart_download & ioctl_wr & cart_is_7800 & (ioctl_addr >= 25'd128)),
+	.dl_off    (cart_write_addr),
+	.dl_data   (ioctl_dout),
+	.ab        (bios_addr),
+	.rw        (RW),
+	.phi2      (bus_phi2),
+	.cs_cart   (bus_cs_cart),
+	.maria     (maria_dma),
+	.wdata     (din),
+	.oe        (tx_oe),
+	.dout      (tx_do),
+	/* verilator lint_off PINCONNECTEMPTY */
+	.gp_status ()
+	/* verilator lint_on PINCONNECTEMPTY */
+);
+`else
+assign tx_oe = 1'b0;
+assign tx_do = 8'hFF;
+`endif
+
 `ifdef POCKET_SRAM
 fujinet_mailbox fujinet
 (
@@ -1525,6 +1602,11 @@ Atari7800 main
 	.cs_cart_out    (bus_cs_cart),
 	.fn_oe          (fn_oe),
 	.fn_do          (fn_do),
+`ifdef POCKET_TRIXIE
+	.maria_dma_out  (maria_dma),
+	.tx_oe          (tx_oe),
+	.tx_do          (tx_do),
+`endif
 	.fb_addr        (fb_addr),
 	.fb_we          (fb_we),
 	.fb_wdata       (fb_wdata),

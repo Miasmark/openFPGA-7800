@@ -1,0 +1,9 @@
+# TRIXIE (POCKET_TRIXIE; core/trixie/README.md): the geometry processor, the
+# rasterizer and their bus. Loaded by the 7800-only build with TRIXIE
+# (tools/variant_7800only.py --trixie), with the POCKET_TRIXIE macro.
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) gp/gp_cpu.sv]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) trixie/tx_ram.sv]
+set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) trixie/trixie_u.v]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) trixie/trixie_pocket.sv]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) trixie/trixie_bus.sv]
+set_global_assignment -name MIF_FILE [file join $::quartus(qip_path) trixie/trixie_fw.mif]

@@ -46,6 +46,14 @@ module Atari7800 #(
 	output logic        cs_cart_out,
 	input  logic        fn_oe,
 	input  logic  [7:0] fn_do,
+`ifdef POCKET_TRIXIE
+	// Pocket: TRIXIE (core/trixie/trixie_bus.sv) answers MARIA's reads of its
+	// picture and the 6502's of $0540 through tx_oe / tx_do, ahead of the
+	// mailbox; it tells MARIA's DMA reads from the 6502's by maria_dma_out.
+	output logic        maria_dma_out,
+	input  logic        tx_oe,
+	input  logic  [7:0] tx_do,
+`endif
 `endif
 `ifdef POCKET_BUPCHIP
 	// Pocket: the BupChip runs outside this module (core/bupchip/, with
@@ -388,6 +396,9 @@ module Atari7800 #(
 	assign mclk1_out = mclk1;
 	assign phi2_out = pclk0;
 	assign cs_cart_out = cs_cart;
+`ifdef POCKET_TRIXIE
+	assign maria_dma_out = maria_drive_AB;
+`endif
 `endif
 
 	// A selected chip drives only the lines its own oe mask marks - the TIA has
@@ -1109,8 +1120,13 @@ module Atari7800 #(
 `ifdef POCKET_SRAM
 	// The FujiNet mailbox's reads come first (Pocket; see the ports)
 	logic [7:0] cart_7800_DB_c, cart_7800_DB_oe_c;
+`ifdef POCKET_TRIXIE
+	assign cart_7800_DB_out = tx_oe ? tx_do : fn_oe ? fn_do : cart_7800_DB_c;
+	assign cart_7800_DB_oe  = (tx_oe || fn_oe) ? 8'hFF : cart_7800_DB_oe_c;
+`else
 	assign cart_7800_DB_out = fn_oe ? fn_do : cart_7800_DB_c;
 	assign cart_7800_DB_oe  = fn_oe ? 8'hFF : cart_7800_DB_oe_c;
+`endif
 `endif
 
 	cart cart

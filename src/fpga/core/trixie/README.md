@@ -3,7 +3,24 @@
 TRIXIE is the 3D accelerator of the author's 7800 flash cart: the 6502 describes a scene in 64 bytes, a processor
 works out the triangles (transform, cull, light, clip, project, sort), and an FPGA rasterizer draws them into a
 picture that MARIA reads as cartridge memory. In this core the geometry runs on `gp_cpu` (`../gp/gp_cpu.sv`) and the
-rasterizer beside it, in the 7800-only build. Work in progress: nothing here is in a build yet.
+rasterizer beside it, in the 7800-only build with TRIXIE (`tools/variant_7800only.py --trixie`, which adds
+`POCKET_TRIXIE` and `core/trixie.qip`; the build workflow's `7800only_trixie` variant). Not in the release build:
+it has no room (90% of the ALMs).
+
+## In the core
+
+- **The game.** An `.a78` whose header has `"TRX"` at bytes 59-61 and one of the cart's mode letters at byte 62:
+  `0` or `B` 160B, `G` the segmented canvas, `A` 160A, `W` 320B; lower case when the game needs its own world. Its
+  world is the one embedded in the image (`"TRXE"` at bytes 92-95, its offset in the ROM data at 96-99, big-endian:
+  the cart's `trxembed.py` writes them), or, for an upper-case letter without one, the built-in world. A world beside
+  the image (`<game>.trx`, as the cart also takes) is not read: the Pocket gives the core one file.
+- **The bus** (`trixie_bus.sv`): the 6502's writes to `$0500-$057F` and the image's bytes cross from `clk_sys` by
+  toggles; MARIA's reads of the window and the 6502's of `$0540` are answered through `top.sv`'s `tx_oe` / `tx_do`,
+  ahead of the FujiNet mailbox, from `clk_sdram` registers ready three `clk_sdram` after the address (the bus takes
+  them at the second `clk_sys` edge after it: `core_constraints.sdc` gives them the SDRAM byte's multicycle).
+- **The clock.** Everything runs on `clk_sdram`, 57.27 MHz (4 x `clk_sys`; the cart's FPGA runs at 57.38). The
+  heaviest demo frame, Showroom's, takes 480k clocks from the scene to the picture: 8.4 ms.
+- **The console's RESET** does not reset TRIXIE (as on the cart): a new image or the PLL does.
 
 | Here | What | Where from |
 |---|---|---|
@@ -20,6 +37,9 @@ The processor's memory: 32 KB of ROM, 128 KB of RAM (64 KB the world's arena, 62
 and then the engine's work and its triangles, 2 KB the stack). An embedded world is kept up to 63,488 bytes and
 converted into at most 64 KB (every demo world fits; the largest, Showroom, is 50,924 bytes). The cart takes worlds up
 to 98,304 bytes.
+
+`sim/trixie/core_run.sh IMAGE.a78 ...` runs games through the whole core (`tb_load`, `+trixielog`) and checks every
+picture the core swapped in against the host (`sim/trixie/core_check.py`); `DUMP=N` keeps N video frames as PNG.
 
 `sim/trixie/run.py` checks the block alone (Verilator) against the geometry on the host (`hostref.c`, the same
 engine and world checks) and `tools/trixie/rast.py`: the built-in world's scenes in 160A, 320B, 160B and the segmented

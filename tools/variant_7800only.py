@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turn a checkout (or a copy of one) into the 7800-only build (POCKET_NO_2600).
 
-    tools/variant_7800only.py [ROOT]      default: this checkout
+    tools/variant_7800only.py [ROOT] [--trixie]      ROOT: default this checkout
 
 Edits, in ROOT, the files the build and the SD card package read; the
 sources stay as they are, so a build of an unchanged checkout is the
@@ -15,6 +15,8 @@ src/fpga/ap_core.qsf
       core/daria_constraints.sdc): DARIA runs only the 2600's ARM
       cartridges. The BupChip keeps ARIA, as builds before 2.2.1 had it
       (clk_arm = 2 x clk_sys).
+    - with --trixie, adds VERILOG_MACRO "POCKET_TRIXIE=1" and
+      core/trixie.qip: TRIXIE, the 3D accelerator (core/trixie/README.md).
 dist/Cores/Miasmark.7800/data.json
     - removes the Supercharger BIOS (0x107) and FA2 flash (0x10A) slots;
     - the Cartridge slot no longer offers .a26 (.bin stays: a 7800 image
@@ -41,7 +43,9 @@ import json
 import os
 import sys
 
-root = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), '..'))
+args = [a for a in sys.argv[1:] if a != '--trixie']
+trixie = '--trixie' in sys.argv[1:]
+root = os.path.abspath(args[0] if args else os.path.join(os.path.dirname(__file__), '..'))
 qsf = os.path.join(root, 'src', 'fpga', 'ap_core.qsf')
 core = os.path.join(root, 'dist', 'Cores', 'Miasmark.7800')
 
@@ -67,6 +71,10 @@ for l in lines:
         out.append('# The 7800-only build (tools/variant_7800only.py): no 2600 cartridge')
         out.append('# logic, and no DARIA.')
         out.append(NO_2600)
+        if trixie:
+            out.append('# With TRIXIE (--trixie; core/trixie/README.md).')
+            out.append('set_global_assignment -name VERILOG_MACRO "POCKET_TRIXIE=1"')
+            out.append('set_global_assignment -name QIP_FILE core/trixie.qip')
 open(qsf, 'w').write('\n'.join(out))
 
 p = os.path.join(core, 'data.json')
