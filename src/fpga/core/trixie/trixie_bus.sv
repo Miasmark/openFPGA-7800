@@ -78,10 +78,18 @@ module trixie_bus #(
 	logic dl_tq = 1'b0, wr_tq = 1'b0, rst_q = 1'b1, done_q = 1'b0, on_q = 1'b0;
 	logic [15:0] ab_q;
 	logic        dma_q = 1'b0, rw_q = 1'b1;
+	// embed_off and rom_size come from clk_sys registers that are set long
+	// before they are used (the header's bytes 96-99, the download's length),
+	// and are registered here once: straight into the world RAM's address
+	// port the crossing left the fitter no room to meet hold (Fast 0C, -0.15
+	// ns, 7800only_trixie). rom_size_q is current when done_q is.
+	logic [31:0] embed_off_q = 32'd0, rom_size_q = 32'd0;
 	always_ff @(posedge clk_sdram) begin
 		dl_tq <= dl_t; wr_tq <= wr_t;
 		rst_q <= rst_sys || !on;
 		done_q <= img_done;
+		embed_off_q <= embed_off;
+		rom_size_q <= rom_size;
 		on_q <= on;
 		ab_q <= ab; dma_q <= maria && rw; rw_q <= rw;
 	end
@@ -91,7 +99,7 @@ module trixie_bus #(
 	wire [7:0] m_q, status_q;
 	trixie_pocket #(.ROM_MIF(ROM_MIF), .ROM_HEX(ROM_HEX)) u_tx (
 		.clk(clk_sdram), .rst(rst_q),
-		.mode, .seg, .embed, .need, .embed_off, .rom_size, .img_done(done_q),
+		.mode, .seg, .embed, .need, .embed_off(embed_off_q), .rom_size(rom_size_q), .img_done(done_q),
 		.dl_we(dl_p), .dl_off({7'd0, dl_off_h}), .dl_data(dl_data_h),
 		.bus_wr(wr_p), .bus_a(wr_a_h), .bus_d(wr_d_h), .status_q,
 		.m_rd(dma_q), .m_addr(ab_q), .m_hit, .m_q,
