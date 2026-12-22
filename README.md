@@ -101,7 +101,11 @@ Everything the MiSTer core does for 7800 cartridges, except as noted below:
   files*), and the game's `.a78` with its music block appended
   ([docs/BUPCHIP.md](docs/BUPCHIP.md), "Files the user supplies on the
   Pocket", has the tool and the layout). Without either, Souper games run
-  without the extra music channel.
+  without the extra music channel. An ACE cartridge with a BupChip (A78 v4
+  header byte 66 = `$80`, such as the State of the Art demo) keeps its music
+  inside the ROM: its `.a78` works as it is, and only `bupchip.bin` is
+  needed ([docs/BUPCHIP.md](docs/BUPCHIP.md), "Music inside an ACE
+  cartridge").
 - 2600 Starpath Supercharger games (`.bin` tape images, 8,448 bytes a load).
   With the Supercharger BIOS as a file they load as from tape, loading
   screen and all; without it a loader of the core's own loads them in about
@@ -450,6 +454,7 @@ system) under Verilator at the Pocket's clock rates. Latest results:
 | 2600 ARM cartridges, whole core (2.2.1) | The 15 Champ Games demos and Stratovox, 1,500 frames each (frames 1-1,499 compared, 23,984 in all), against MiSTer's core with its ARM7TDMI: frame length, picture and RIOT RAM equal on every frame (the first frame's picture excused on 3 games, whose first call holds the console for a different time), and every ARM call runs the same number of instructions. Spiders is late on the same 16 calls as on MiSTer. The sound is the same writes at slightly other times: 8,928 of the 23,984 frames (37.2%) carry an audio difference, 0 on Elevator Agent and 1,025 on Zaxxon. No CPU halt, no PSRAM timing violation |
 | Spiders and Galagon at 38.18 MHz (2.2.4) | The same comparison, 1,500 frames each: Spiders' frames 557-572 stay 262-line frames with no late call, where MiSTer's core is late on 16 calls and draws 354 lines; frame length, picture and RIOT RAM equal on every other frame, every call the same number of instructions (2,999 calls each), and the front end's shared-edge guard locked with 0 unlocks. Galagon passes the same way. The sound is counted, not compared, as in the row above: 678 of Spiders' frames and 285 of Galagon's carry an audio difference. The release campaign ran the full set of 16 images the same way, with the guard locked and Spiders on time: every image passed (on the ÷18 tree before the merge of 2.2.2, whose DARIA side the merge does not change) |
 | DARIA's CPU and front end against MiSTer's | Every call of 21 images compared with MiSTer's ARM: registers at return, every RAM write, the audio values. The front end clock by clock beside MiSTer's on 30 images, 1,500 frames each. With DARIA's own CPU at its real clock ratio, 19 runs: every call equal to MiSTer's |
+| BupChip on an ACE cartridge | A game-free ACE cart with its music chunks inside the ROM at odd offsets, and one `$8007` write: the core builds the block, and the song's PCM equals the model's frame for frame, as pushed and as returned to the core clock. `sim/bupchip/ace/run_ace.sh` checks the block for every chunk alignment and the edge cases |
 | Everything else unchanged by DARIA (2.2.1) | `run_sim.sh`, `extra_tests.sh` and the 2600 cartridge-RAM matrix give the same frame-by-frame fingerprints with and without DARIA; the BupChip's songs are identical by PCM |
 | PAL 2600 game, Region on Auto (2.2.1) | One retune, to PAL, at 955 ms, then the game runs in PAL. With the region logic of 2.1.3 and earlier, the same simulation retuned 41,293 times in 1.3 s and ended in NTSC |
 | POKEY reads (2.2.2) | Star Raiders' RANDOM reads, logged in the whole core (`tb_load +cpuprobe`): before the fix 39 of the first 40 were $FF and the game looped for ever on a black screen; after it, $B3 $99 $34 $90 $D1 ..., and the title screen draws. The AtariVox receiver's unit test with the game's first 33 bytes: 31 reach the buffer (the "\V" escape consumed), no false "Ready" |

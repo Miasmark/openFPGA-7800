@@ -54,8 +54,9 @@ DDR3 stalls; a design with predictable memory needs far less.
 
 ### Commands
 
-The 7800 game writes `$8007` twice per command (`souper.v`). The firmware
-splits the byte on bits 7:6:
+The 7800 game writes `$8007` twice per command (`souper.v`). On an ACE cart
+with a BupChip (below) it writes `$8007` once, then `$8000`, and each `$8007`
+write is a command. The firmware splits the byte on bits 7:6:
 
 | Byte | Action |
 |---|---|
@@ -217,6 +218,34 @@ python3 sim/bupchip/make_arsc.py "<install>" "Rikki & Vikki.a78" --rom headered.
 tags and the header's declared size before it writes anything. Copy the
 output anywhere under `/Assets/7800/`. A block built this way for Rikki &
 Vikki is 211.8 KiB, matching the table above.
+
+### Music inside an ACE cartridge (header byte 66 = `$80`)
+
+An ACE cart (A78 v4 header, mapper byte 64 = 5) can carry a BupChip too: byte
+66 = `$80` says so, as cartridge type bit 12 does for a Souper cart. Such a
+cart's music is inside its ROM, as the chunks CSMP, CINS and one CMUS per song,
+with no ARSC block, so the `.a78` is used as it is: no tool, nothing to
+append. Only `bupchip.bin` is needed. The core builds the block while the
+cartridge loads (BUPCHIP_CORE.md, "Capture"):
+
+| Property | Value |
+|---|---|
+| Recognised by | Header version (byte 0) 4 or later, byte 64 = 5, byte 66 bit 7 |
+| Chunks | The first CSMP, the first CINS and the first 32 CMUS tags in the ROM, anywhere in it and at any byte offset |
+| Songs | Song n is the n-th CMUS in the ROM, command `$80 \| n` |
+| Commands | One `$8007` write each (Souper: two) |
+| Without the chunks | No CSMP or no CINS: the game runs and the BupChip stays silent |
+
+State of the Art (a 1 MiB PAL demo) is one: its first 512 KiB are the game, the
+next 300 KiB its music (a 233 KiB sample bank and three songs). It plays
+song 0 about 0.7 s after it starts, song 2 at about 12 s and song 1 at
+about 30 s (a CPU-only run of its code). In the whole-core simulation, with
+the firmware, the core builds its 524,550-byte block while the 1 MiB loads,
+and song 0's PCM equals the firmware model's for all 90,000 frames of the
+2.2 s run (1.9 s of music), with no underrun; each of its three songs
+renders the same from the captured block as from the model's
+(`sim/bupchip/ace/run_ace.sh` with the image and `PCM=2`). Not yet tried on
+a Pocket.
 
 ### Testing the songs: the jukebox
 

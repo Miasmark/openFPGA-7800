@@ -463,6 +463,34 @@ runpy.run_path("armemu.py", run_name="__main__")' "$B/synth.arsc" --song 0 --sec
 		grep "^BUPCHIP result" "$B/nofw.log" | sed 's/^/    /'
 		grep -Eq "^BUPCHIP result: fw_loaded=0 asset_ready=1 cpu_run=0 halted=0 .* pushed=0 pops=0 under=0 over=0 .* out_nz=0 mix_nz=0 arsc_bad=0 psram_viol=0$" "$B/nofw.log" || e2e_ok=0
 		[ "$e2e_ok" = 1 ] && echo "BUPCHIP_E2E pass" || echo "BUPCHIP_E2E FAIL"
+		# ACE with a BupChip (header byte 66 = $80): the music inside the ROM,
+		# at odd offsets, with no ARSC block; the core builds one. One $8007
+		# write sends the command (then $8000, as these games do).
+		echo "-- BupChip end to end, ACE cartridge: music chunks inside the ROM, one \$8007 write:"
+		A="$WORK/bupchip_ace"
+		mkdir -p "$A"; ln -sfn "$WORK/rtl" "$A/rtl"; cp "$B/bupchip.bin" "$A/bupchip.bin"
+		python3 "$HERE/ace_bup_test.py" "$A/ace.a78" --arsc "$A/ace.arsc" > /dev/null
+		[ -s "$A/song0_model.pcm" ] && [ "$A/song0_model.pcm" -nt "$A/ace.arsc" ] || \
+			(cd "$HERE/bupchip/model" && BUPFW="$BUPFW" python3 -c 'import os, runpy, sys, armdec
+armdec.HEX = os.environ["BUPFW"]
+sys.argv = ["armemu.py"] + sys.argv[1:]
+runpy.run_path("armemu.py", run_name="__main__")' "$A/ace.arsc" --song 0 --secs 1 --pcm "$A/song0_model.pcm" > "$A/armemu.log")
+		(cd "$A" && sim ./../obj_load/vtb +image=ace.a78 +bupfw=bupchip.bin +bupfwlast +bupms="${BUPMS:-250}" +bupout=e2e $(fp bupchip_ace) > e2e.log)
+		grep -E "^(LOAD|BUPCHIP)" "$A/e2e.log"
+		PS="$(sed -n 's/^BUPCHIP song start: pushed \([0-9-]*\), output \([0-9-]*\)$/\1/p' "$A/e2e.log")"
+		OS="$(sed -n 's/^BUPCHIP song start: pushed \([0-9-]*\), output \([0-9-]*\)$/\2/p' "$A/e2e.log")"
+		ace_ok=1
+		grep -Eq "^BUPCHIP ARSC: [0-9]+ bytes in the PSRAM, 0 differ from the file; asset_size $(stat -c %s "$A/ace.arsc"), asset_ready 1$" "$A/e2e.log" || ace_ok=0
+		grep -Eq "^BUPCHIP result: fw_loaded=1 asset_ready=1 cpu_run=1 halted=0 halt_code=0 halt_pc=[0-9a-f]+ fault=00 muted=0 pushed=[0-9]+ pops=[0-9]+ under=0 over=0 minlev=[0-9]+ out=[0-9]+ out_nz=[1-9][0-9]* mix_nz=[1-9][0-9]* arsc_bad=0 psram_viol=0$" "$A/e2e.log" || ace_ok=0
+		for k in pcm out.pcm; do
+			[ "$k" = pcm ] && { st="$PS"; echo "  pushed frames against the model:"; } \
+				|| { st="$OS"; echo "  frames returned to clk_sys against the model:"; }
+			python3 "$HERE/bupchip/s1/pcm_check.py" "$A/e2e.$k" "$A/song0_model.pcm" --song-start "${st:--1}" \
+				> "$A/check_$k.log" 2>&1 || ace_ok=0
+			sed 's/^/    /' "$A/check_$k.log"
+			grep -q "^PCM IDENTICAL" "$A/check_$k.log" || ace_ok=0
+		done
+		[ "$ace_ok" = 1 ] && echo "BUPCHIP_ACE pass" || echo "BUPCHIP_ACE FAIL"
 	else
 		echo "-- BupChip end to end: skipped (no firmware at $BUPFW; set BUPFW=FILE; see docs/BUPCHIP.md)"
 	fi

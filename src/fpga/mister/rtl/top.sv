@@ -126,6 +126,9 @@ module Atari7800 #(
 	output logic [24:0] cart_addr_out,
 	input  logic [15:0] cart_flags,
 	input  logic [7:0]  cart_mapper,
+`ifdef POCKET_BUPCHIP
+	input  logic        cart_bup_ace,	// ACE with a BupChip: A78 v4 mapper 5, byte 66 bit 7
+`endif
 	input  logic  [7:0] cart_save,
 	input  logic [31:0] cart_size,
 	output logic  [7:0] cart_din,
@@ -1038,7 +1041,12 @@ module Atari7800 #(
 
 	// Bit 12 is the Souper mapper. tia_mode means a 2600 image, which has no
 	// A78 header and therefore no Souper flag to trust.
+`ifdef POCKET_BUPCHIP
+	// The Pocket's BupChip also plays for an ACE cart with one (cart_bup_ace).
+	wire souper_profile = (cart_flags[12] || cart_bup_ace) && !tia_mode;
+`else
 	wire souper_profile = cart_flags[12] && !tia_mode;
+`endif
 
 	assign arm2600_mem_req = souper_profile ? 1'b0 : arm_mem_req;
 	// An OR, not a profile mux: each adapter answers all-zero unless it is the
@@ -1144,6 +1152,9 @@ module Atari7800 #(
 		.rom_din        (cart_out),
 		.cart_flags     (cart_flags),
 		.cart_mapper    (cart_mapper),
+`ifdef POCKET_BUPCHIP
+		.bup_ace        (cart_bup_ace),
+`endif
 		.cart_size      (cart_size),
 		.cart_save      (cart_save),
 		.cart_cs        (cs_cart),

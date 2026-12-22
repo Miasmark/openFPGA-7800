@@ -21,6 +21,9 @@ module cart
 	input  logic [7:0]  rom_din,
 	input  logic [15:0] cart_flags,
 	input  logic [7:0]  cart_mapper,	// A78 v4 header byte 64; 5 = ACE
+`ifdef POCKET_BUPCHIP
+	input  logic        bup_ace,	// ACE with a BupChip (v4 header byte 66 bit 7)
+`endif
 	input  logic [31:0] cart_size,
 	input  logic [7:0]  cart_save,
 	input  logic        cart_cs,
@@ -32,7 +35,8 @@ module cart
 	input  logic [10:0] ps2_key,
 	input  logic        pokey_irq_en,
 
-	// Souper audio command port, one event per $8007 write pair.
+	// Souper audio command port, one event per $8007 write pair (with
+	// POCKET_BUPCHIP, per $8007 write on an ACE cart with a BupChip).
 	output logic        aud_cmd_valid,
 	output logic  [7:0] aud_cmd_data,
 	input  logic        minnie_en,
@@ -880,6 +884,19 @@ souper soup_soup (
 logic souper_aud_req_d;
 logic souper_aud_phase;
 
+`ifdef POCKET_BUPCHIP
+// ACE with a BupChip (A78 v4 header: mapper byte 64 = 5, byte 66 = $80) takes
+// each $8007 write as one command. Its games write $8007 once and then $8000,
+// which reads as the board's request pulse: low with the command, high again
+// with the $8000 write. souper.v still sees the writes (it decodes A15 and
+// A2-A0 only), so its pair count is ignored on this board.
+wire ace_bup_cmd = bup_ace && is_ace && ~rw && cart_cs && pclk0 && address_in == 16'h8007;
+wire souper_cmd_on = !bup_ace;
+`else
+wire ace_bup_cmd = 1'b0;
+wire souper_cmd_on = 1'b1;
+`endif
+
 always_ff @(posedge clk_sys) begin
 	if (reset) begin
 		souper_aud_req_d <= 1'b1;
@@ -889,12 +906,16 @@ always_ff @(posedge clk_sys) begin
 	end else begin
 		aud_cmd_valid <= 1'b0;
 		souper_aud_req_d <= souper_aud_req;
-		if (souper_aud_req != souper_aud_req_d) begin
+		if (souper_aud_req != souper_aud_req_d && souper_cmd_on) begin
 			souper_aud_phase <= ~souper_aud_phase;
 			if (souper_aud_phase) begin
 				aud_cmd_data  <= souper_aud_data;
 				aud_cmd_valid <= 1'b1;
 			end
+		end
+		if (ace_bup_cmd) begin
+			aud_cmd_data  <= din;
+			aud_cmd_valid <= 1'b1;
 		end
 	end
 end

@@ -250,6 +250,7 @@ reg   [7:0] trx_letter = 8'd0;
 reg  [31:0] trx_loc = 32'd0, trx_off = 32'd0;
 reg  [15:0] cart_flags;
 reg   [7:0] cart_region, cart_save, cart_xm, header_mapper, header_version;
+reg   [7:0] header_audio_hi = 8'd0;	// v4 byte 66, the audio field's high byte
 reg   [7:0] joy0_type, joy1_type;
 reg         cart_is_7800;
 reg         tia_mode;
@@ -329,6 +330,7 @@ always @(posedge clk_sys) begin
 			'd58: cart_save <= ioctl_dout;   // bit 0 = high score cart, bit 1 = savekey
 			'd63: cart_xm <= ioctl_dout;     // 1 = Has XM
 			'd64: header_mapper <= ioctl_dout;
+			'd66: header_audio_hi <= ioctl_dout;
 			// TRIXIE (core/trixie): "TRX" and the mode letter, the embedded world's locator
 			'd59: trx_sig[23:16] <= ioctl_dout;
 			'd60: trx_sig[15:8] <= ioctl_dout;
@@ -357,12 +359,16 @@ always @(posedge clk_sys) begin
 			cart_xm <= 0;
 			header_version <= 0;
 			header_mapper <= 0;
+			header_audio_hi <= 0;
 		end
 	end
 end
 
 // Only a v4 header defines the mapper byte.
 wire [7:0] cart_mapper = (cart_is_7800 && header_version >= 8'd4) ? header_mapper : 8'd0;
+// An ACE cart with a BupChip: mapper 5 and byte 66 = $80 (bit 7), the
+// counterpart of the Souper flag (cart type bit 12) for the BupChip.
+wire       cart_bup_ace = cart_mapper == 8'd5 && header_audio_hi[7];
 
 a78_cart_extent cart_extent
 (
@@ -1637,6 +1643,7 @@ Atari7800 main
 	.bup_cmd_valid_o  (bup_cmd_valid),
 	.bup_cmd_data_o   (bup_cmd_data),
 	.souper_profile_o (souper_profile),
+	.cart_bup_ace     (cart_bup_ace),
 	.bup_audio_l_i    (bup_audio_l),
 	.bup_audio_r_i    (bup_audio_r),
 `endif

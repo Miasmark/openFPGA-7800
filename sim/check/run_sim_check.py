@@ -4,7 +4,7 @@
   run_sim_check.py LOG [--build plain|daria|auto] [--audf 0,7,14,31]
                        [--ref REF_LOG] [--only daria|fujinet]
 
-run_sim.sh prints measurements and a few verdicts (BIOS_BOOT, BUPCHIP_E2E,
+run_sim.sh prints measurements and a few verdicts (BIOS_BOOT, BUPCHIP_E2E, BUPCHIP_ACE,
 PLL_REGION, DARIA) and exits 0 whatever they say. This checks every case
 against its expected lines and fails on:
   - a section that is missing, or says "skipped" (no BIOS image, no
@@ -443,6 +443,17 @@ def check(log, build, audfs, only=None):
         if not any(re.match(r"BUPCHIP result: fw_loaded=1 asset_ready=1 cpu_run=1 halted=0 halt_code=0 .* under=0 over=0 "
                             r".*arsc_bad=0 psram_viol=0$", x) for x in s):
             bad.append("BupChip end to end: the result line with the firmware is not clean")
+
+    # BupChip end to end, ACE cartridge (header byte 66 = $80, music inside the ROM)
+    h, b = L.section("-- BupChip end to end, ACE")
+    if b is None:
+        bad.append("BupChip end to end, ACE: section missing")
+    else:
+        s = [x.strip() for x in b]
+        if "BUPCHIP_ACE pass" not in s:
+            bad.append("BupChip end to end, ACE: no 'BUPCHIP_ACE pass'")
+        if sum(1 for x in s if x.startswith("PCM IDENTICAL")) != 2:
+            bad.append("BupChip end to end, ACE: expected two 'PCM IDENTICAL' lines")
 
     # DARIA
     h, b = L.section("-- DARIA")
