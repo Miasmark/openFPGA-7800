@@ -40,6 +40,11 @@ jobs:
         run: |
           if grep -q "Timing requirements not met" output_files/ap_core.sta.rpt; then
             grep -A20 "Unconstrained\|Slow 1100mV 85C Model Setup Summary" output_files/ap_core.sta.rpt || true
+            # the failing paths themselves: worst setup and hold per corner
+            docker run --rm -v "$PWD/../..:/build" -w /build/src/fpga raetro/quartus:21.1 \
+              sh -c 'quartus_sta -t ../../tools/sta_worst.tcl ap_core > output_files/sta_worst.log 2>&1' || true
+            sudo chown -R "$(id -u):$(id -g)" output_files
+            cat output_files/sta_worst.txt 2>/dev/null || tail -40 output_files/sta_worst.log
             echo "::warning::Timing requirements not met"
           fi
 
