@@ -5,7 +5,7 @@
 #     image or frame dump (.png, .ppm, .bmp, .gif, .jpg), nothing under
 #     sim/work, and no binary file or file over LIMIT bytes (default 262144)
 #     unless --allow names it;
-#   - no user firmware (a file named bupchip.<anything>);
+#   - no user firmware (a file named bupchip.<anything> but .md);
 #   - no absolute path into the temporary directory (/tmp, /var/tmp,
 #     /private/tmp) or a scratch directory in an added line, whatever text
 #     surrounds it: a quote, a backtick, a redirection (> or 2> glued to it),
@@ -106,7 +106,7 @@ for f in files:
         bad.append(f"image file: {f}")
     if f.startswith("sim/work"):
         bad.append(f"under sim/work: {f}")
-    if re.fullmatch(r"bupchip\.[^/]*", name, re.I):
+    if re.fullmatch(r"bupchip\.[^/]*", name, re.I) and not low.endswith(".md"):	# not docs/BUPCHIP.md
         bad.append(f"user firmware: {f}")
     try:
         size = int(git("cat-file", "-s", f"HEAD:{f}").strip())
