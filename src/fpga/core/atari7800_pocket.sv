@@ -32,6 +32,13 @@ module atari7800_pocket
 	input  wire        pll_locked,
 	input  wire        pll_busy,        // clk_74a: PLL retune (PAL/NTSC) in progress
 	input  wire        reset_in,        // host reset / menu reset, clk_sys
+`ifdef POCKET_NO_2600
+	// The cartridge's file name (core_top.v, cart_name.sv), clk_74a: tog
+	// flips when it is known, s78 says it ends in .s78 (an ACE cartridge
+	// without a header). The console is in reset until then.
+	input  wire        cart_name_tog,
+	input  wire        cart_name_s78,
+`endif
 
 	// Download stream (clk_sys, one clk_sys cycle per byte)
 	input  wire        cart_download,
@@ -253,6 +260,15 @@ reg   [7:0] cart_region, cart_save, cart_xm, header_mapper, header_version;
 reg   [7:0] header_audio_hi = 8'd0;	// v4 byte 66, the audio field's high byte
 reg   [7:0] joy0_type, joy1_type;
 reg         cart_is_7800;
+// A headerless .s78 (7800-only build): an ACE cartridge, mapper 5 with the
+// rest of a header's defaults. cart_is_7800 includes it; cart_a78 is a real
+// A78 header, for what only a header can say (its declared size, TRIXIE's
+// signature).
+reg         s78_on = 1'b0;
+wire        cart_a78 = cart_is_7800 & ~s78_on;
+`ifdef POCKET_NO_2600
+reg  [2:0]  name_t = 3'd0;              // cart_name_tog into clk_sys
+`endif
 reg         tia_mode;
 reg         cart_loaded;
 reg  [14:0] bios_mask;
@@ -288,8 +304,10 @@ end
 // tell the core which extension was chosen, so the decision is made the way
 // the MiSTer wrapper already makes it for headerless 7800 files: an image
 // whose bytes 1-5 read "ATARI" is an A78, anything else is a 2600 image.
+// The 7800-only build asks for the name after all (core_top.v, cart_name.sv):
+// there a headerless file named .s78 is an ACE cartridge (s78_on).
 always @(posedge clk_sys) begin
-	cart_is_7800 <= (cart_header == "ATARI");
+	cart_is_7800 <= (cart_header == "ATARI") | s78_on;
 
 	if (bios_download && ioctl_wr) begin
 		bios_mask <= ioctl_addr[14:0];
@@ -362,6 +380,21 @@ always @(posedge clk_sys) begin
 			header_audio_hi <= 0;
 		end
 	end
+`ifdef POCKET_NO_2600
+	// The name comes after the load ends (cart_name.sv asks once the host
+	// lets the core run), while core_top still holds the console in reset.
+	name_t <= {name_t[1:0], cart_name_tog};
+	if (cart_download)
+		s78_on <= 1'b0;
+	else if (name_t[2] != name_t[1] && cart_name_s78 && cart_loaded && cart_header != "ATARI") begin
+		s78_on <= 1'b1;
+		tia_mode <= 1'b0;
+		header_version <= 8'd4;
+		header_mapper <= 8'd5;      // ACE
+		joy0_type <= 8'd1;
+		joy1_type <= 8'd1;
+	end
+`endif
 end
 
 // Only a v4 header defines the mapper byte.
@@ -377,7 +410,7 @@ a78_cart_extent cart_extent
 	.ioctl_wr      (ioctl_wr),
 	.ioctl_addr    (ioctl_addr),
 	.ioctl_dout    (ioctl_dout),
-	.cart_is_7800  (cart_is_7800),
+	.cart_is_7800  (cart_a78),
 	.tia_mode      (1'b0),
 	.cart_size     (cart_size)
 );
@@ -1358,7 +1391,7 @@ always @(*) begin
 		default:    trx_valid = 1'b0;     // (the retired 'S' and 's' among them)
 	endcase
 end
-wire trx_on = cart_is_7800 && ~tia_mode && trx_sig == "TRX" && trx_valid;
+wire trx_on = cart_a78 && ~tia_mode && trx_sig == "TRX" && trx_valid;
 // The ROM data's bytes as downloaded, not the cartridge's extent: the world
 // may be appended past the size the header declares (as the BupChip's ARSC
 // block is), where it is no part of the cartridge but still the image's

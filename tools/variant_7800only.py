@@ -20,7 +20,9 @@ src/fpga/ap_core.qsf
 dist/Cores/Miasmark.7800/data.json
     - removes the Supercharger BIOS (0x107) and FA2 flash (0x10A) slots;
     - the Cartridge slot no longer offers .a26 (.bin stays: a 7800 image
-      without a header is a .bin too).
+      without a header is a .bin too), and offers .s78: an ACE cartridge's
+      ROM without a header (an SN Cart image), which the core recognises
+      by its name (core/cart_name.sv).
 dist/Cores/Miasmark.7800/interact.json
     - removes the 2600 Video setting.
 
@@ -83,7 +85,7 @@ slots = d['data']['data_slots']
 slots[:] = [s for s in slots if s['id'] not in ('0x107', '0x10A')]
 for s in slots:
     if s['id'] == '0x100':
-        s['extensions'] = [e for e in s['extensions'] if e != 'a26']
+        s['extensions'] = [e for e in s['extensions'] if e != 'a26'] + ['s78']
 json.dump(d, open(p, 'w'), indent=2)
 
 p = os.path.join(core, 'interact.json')

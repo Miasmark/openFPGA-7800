@@ -676,6 +676,34 @@ always @(posedge clk_74a) begin
     end
 end
 
+`ifdef POCKET_NO_2600
+// The cartridge's file name (cart_name.sv): a headerless .s78 is an ACE
+// cartridge in the 7800-only build. The console waits in reset for the
+// answer (name_hold, into core_reset below).
+    wire            name_getfile, name_hold, name_tog, name_s78;
+    assign target_buffer_resp_struct = 32'h50000000;
+cart_name #(.SLOT(16'h0100), .NAME_ADDR(32'h50000000)) cart_name (
+    .clk             ( clk_74a ),
+    .reset_n         ( reset_n ),
+    .is_downloading  ( is_downloading ),
+    .requestwrite    ( dataslot_requestwrite ),
+    .requestwrite_id ( dataslot_requestwrite_id ),
+    .bridge_wr       ( bridge_wr ),
+    .bridge_addr     ( bridge_addr ),
+    .bridge_wr_data  ( bridge_wr_data ),
+    .dataslot_done   ( target_dataslot_done ),
+    .dataslot_err    ( target_dataslot_err ),
+    .getfile         ( name_getfile ),
+    .hold            ( name_hold ),
+    .tog             ( name_tog ),
+    .s78             ( name_s78 )
+);
+always @(posedge clk_74a) begin
+    target_dataslot_getfile <= name_getfile;
+    target_dataslot_id      <= 16'h0100;
+end
+`endif
+
 // Save slot sizes, constants: one shared file each for every cart. The HSC's
 // is 2 KiB, always (see hsc_active in atari7800_pocket.sv). dt_sel rotates
 // over the three save slots, one size field written per clk_74a.
@@ -757,6 +785,9 @@ data_loader #(
 
 // Into clk_sys
     reg     [2:0]   dl_s, cart_s, bios_s, hscfw_s, arfw_s, bupfw_s, rst_s, mrst_s;
+`ifdef POCKET_NO_2600
+    reg     [2:0]   nhold_s = 3'd0;
+`endif
     reg             cart_download = 1'b0;
     reg             bios_download = 1'b0;
     reg             hscfw_download = 1'b0;
@@ -781,7 +812,12 @@ always @(posedge clk_sys) begin
 `ifdef POCKET_BUPCHIP
     bupfw_download <= dl_s[2] & bupfw_s[2];
 `endif
+`ifdef POCKET_NO_2600
+    nhold_s <= {nhold_s[1:0], name_hold};
+    core_reset    <= ~rst_s[2] | mrst_s[2] | fn_restart | nhold_s[2];
+`else
     core_reset    <= ~rst_s[2] | mrst_s[2] | fn_restart;
+`endif
 end
 
 // The loader's registers (above), and a FujiNet swap's load
@@ -904,6 +940,10 @@ atari7800_pocket atari (
     .pll_locked     ( pll_core_locked ),
     .pll_busy       ( pll_busy ),
     .reset_in       ( core_reset ),
+`ifdef POCKET_NO_2600
+    .cart_name_tog  ( name_tog ),        // clk_74a; atari7800_pocket syncs it
+    .cart_name_s78  ( name_s78 ),
+`endif
 
     // cart_download and ioctl_*_r carry a FujiNet swap's load as well as
     // the bridge's (above)

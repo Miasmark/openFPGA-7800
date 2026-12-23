@@ -84,6 +84,9 @@ module tb_load;
 	logic [31:0] sk_din = 0; wire [31:0] sk_dout; logic [31:0] hsc_din = 0; wire [31:0] hsc_dout;
 	logic [5:0] fa2_addr = 0; logic fa2_wr = 0, fa2_rd = 0; logic [31:0] fa2_din = 0; wire [31:0] fa2_dout;
 	logic cart_download = 1'b0;
+`ifdef POCKET_NO_2600
+	logic name_tog = 1'b0, name_s78 = 1'b0;   // cart_name.sv's answer (core_top.v)
+`endif
 	logic hscfw_download = 1'b0, arfw_download = 1'b0, bupfw_download = 1'b0;
 	// +bios=FILE: a 7800 BIOS through its data slot, before the cartridge
 	// (+bioslast: after it). +skipbios=0 turns Skip BIOS off (default 1).
@@ -286,6 +289,9 @@ module tb_load;
 		.cram0_ub_n(cram0_ub_n), .cram0_lb_n(cram0_lb_n),
 `endif
 		.clk_sys(clk_sys), .clk_sdram(clk_sdram), .pll_locked(pll_locked_tb), .pll_busy(pll_busy_tb), .reset_in(reset_in | fn_restart_q),
+`ifdef POCKET_NO_2600
+		.cart_name_tog(name_tog), .cart_name_s78(name_s78),
+`endif
 		.cart_download(cart_download | fn_sel_q), .bios_download(bios_download),
 		.hscfw_download(hscfw_download), .arfw_download(arfw_download),
 		.ioctl_wr(ioctl_wr_r & (cart_download | fn_sel_q | bios_download | hscfw_download | arfw_download | bupfw_download)),
@@ -1905,6 +1911,15 @@ module tb_load;
 			repeat (2000) @(posedge clk_74a);
 			cart_download = 1'b0;
 			repeat (100) @(posedge clk_sys);
+`ifdef POCKET_NO_2600
+			// The cartridge's name, as core_top's cart_name.sv reports it after
+			// the load (the console still in reset): +s78 says it ends in .s78.
+			name_s78 = $test$plusargs("s78");
+			name_tog = !name_tog;
+			repeat (100) @(posedge clk_sys);
+			$display("NAME s78=%0d: cart_is_7800=%0d tia_mode=%0d cart_mapper=%0d cart_size=%0d",
+				name_s78, dut.cart_is_7800, dut.tia_mode, dut.cart_mapper, dut.cart_size);
+`endif
 		end
 `ifdef POCKET_BUPCHIP
 		if ($test$plusargs("bupfwlast")) begin
@@ -1924,9 +1939,10 @@ module tb_load;
 			$display("OPTIONS RAM0 bytes non-zero after load: %0d of 2048; 2600 mapper %0d (override %0d)",
 				nz, dut.main.cart2600.mapper, bs_ovr);
 		end
-		// The payload (image minus its 128 byte header) must sit at SDRAM 0.
+		// The payload (image minus its 128 byte header) must sit at SDRAM 0;
+		// a headerless image (a 2600 game, or a .s78) whole.
 		mismatches = 0;
-		if (dut.cart_is_7800) begin
+		if (dut.cart_is_7800 && dut.cart_header == "ATARI") begin
 			for (int i = 128; i < image.size(); i++)
 				if (dut.sdram.mem[i - 128] !== image[i]) begin
 					if (mismatches < 4) $display("  payload byte %0d: SDRAM %02x, image %02x", i - 128, dut.sdram.mem[i - 128], image[i]);

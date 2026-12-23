@@ -1,0 +1,125 @@
+//------------------------------------------------------------------------------
+// The cartridge's file name, for the 7800-only build (POCKET_NO_2600), on
+// clk_74a.
+//
+// The core receives a data slot's bytes, never its name. In the release
+// build that is enough: a file without an A78 header is a 2600 game. The
+// 7800-only build has no 2600 games, so one headerless format can mean a 7800
+// cartridge: a file named .s78 is an ACE cartridge (an SN Cart's ROM image),
+// and any other headerless file still gets the screen sending it to the 2600
+// core.
+//
+// After the cartridge slot loads, once the host lets the core run (reset_n,
+// and no load in progress), target command 0x0190 ("Get filename of data
+// slot") asks for the slot's path. The host writes it, null-terminated, into
+// the 256-byte struct at NAME_ADDR before the command completes
+// (analogue.co/developer/docs/host-target-commands, get_dataslot_file_t). The
+// bridge is big-endian: a word's first byte is bits 31:24, as data_loader.sv
+// takes them with bridge_endian_little low. The struct's bytes are read in
+// order and the last four before the NUL kept, in lower case.
+//
+//   hold   high from the cartridge slot's requestwrite until the answer, or a
+//          timeout of 2^24 clk_74a (0.23 s) when none comes; core_top holds
+//          the console in reset meanwhile, so the cartridge's mapper is
+//          settled before its first cycle.
+//   tog    flips with each answer (and each timeout); s78 is the answer:
+//          the path ends in ".s78", in any case, and the command returned 0.
+//
+// target_dataslot_done stays high from one command's end until the next
+// command starts, so after asking, the answer is the next rising edge of
+// done, not done's level.
+//
+// SPDX-License-Identifier: MIT
+//------------------------------------------------------------------------------
+
+`default_nettype none
+
+module cart_name #(
+	parameter logic [15:0] SLOT = 16'h0100,
+	parameter logic [31:0] NAME_ADDR = 32'h50000000,
+	parameter int          TIMEOUT_BITS = 24        // the bench shortens it
+) (
+	input  wire        clk,                 // clk_74a
+	input  wire        reset_n,             // the host's: the core may run
+	input  wire        is_downloading,
+	input  wire        requestwrite,
+	input  wire [15:0] requestwrite_id,
+	input  wire        bridge_wr,
+	/* verilator lint_off UNUSEDSIGNAL */
+	input  wire [31:0] bridge_addr,     // bits 7:0 unused: the struct's words come in order
+	/* verilator lint_on UNUSEDSIGNAL */
+	input  wire [31:0] bridge_wr_data,
+	input  wire        dataslot_done,
+	input  wire  [2:0] dataslot_err,
+
+	output logic       getfile,             // core_bridge_cmd's target_dataslot_getfile
+	output logic       hold,
+	output logic       tog,
+	output logic       s78
+);
+	initial getfile = 1'b0;
+	initial hold = 1'b0;
+	initial tog = 1'b0;
+	initial s78 = 1'b0;
+
+	logic        asked = 1'b0, done_q = 1'b1, nul = 1'b0, wr_q = 1'b0;
+	logic [31:0] last = 32'd0;
+	logic [TIMEOUT_BITS-1:0] timeout = '0;
+
+	function automatic logic [7:0] lc(input logic [7:0] c);
+		return (c >= "A" && c <= "Z") ? c + 8'd32 : c;
+	endfunction
+
+	// the struct's four bytes in this write, in order, after the ones before
+	logic [31:0] last_n;
+	logic        nul_n;
+	always_comb begin
+		last_n = last;
+		nul_n = nul;
+		for (int k = 3; k >= 0; k--) begin
+			if (!nul_n) begin
+				if (bridge_wr_data[8 * k +: 8] == 8'd0) nul_n = 1'b1;
+				else last_n = {last_n[23:0], lc(bridge_wr_data[8 * k +: 8])};
+			end
+		end
+	end
+	wire name_wr = bridge_wr && !wr_q && bridge_addr[31:8] == NAME_ADDR[31:8];
+
+	always_ff @(posedge clk) begin
+		wr_q <= bridge_wr;
+		done_q <= dataslot_done;
+		getfile <= 1'b0;
+		if (requestwrite && requestwrite_id == SLOT) begin
+			hold <= 1'b1;
+			asked <= 1'b0;
+			timeout <= '0;
+		end else if (hold) begin
+			timeout <= timeout + 1'b1;
+			if (!asked) begin
+				if (reset_n && !is_downloading) begin
+					getfile <= 1'b1;
+					asked <= 1'b1;
+					nul <= 1'b0;
+					last <= 32'd0;
+				end
+			end else begin
+				if (name_wr) begin
+					last <= last_n;
+					nul <= nul_n;
+				end
+				if (dataslot_done && !done_q) begin
+					s78 <= dataslot_err == 3'd0 && last == ".s78";
+					tog <= !tog;
+					hold <= 1'b0;
+				end
+			end
+			if (&timeout) begin
+				s78 <= 1'b0;
+				tog <= !tog;
+				hold <= 1'b0;
+			end
+		end
+	end
+endmodule
+
+`default_nettype wire

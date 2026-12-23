@@ -37,6 +37,13 @@ Everything the MiSTer core does for 7800 cartridges, except as noted below:
   $3000-$FFFF, $3000-$3FFF being where the high score cartridge's ROM would
   be; for such an image the cartridge's ROM wins there (the HSC's RAM at
   $1000-$17FF stays).
+- **`.s78` images** (the 7800-only build, `tools/variant_7800only.py`): an
+  ACE cartridge's ROM without a header (an SN Cart image, such as Yoomp)
+  runs as mapper 5. The core can't see a file's extension, so after the load
+  it asks the Pocket for the cartridge's path (target command `0x0190`,
+  `src/fpga/core/cart_name.sv`) and holds the console in reset until the
+  answer. Any other headerless file still gets the screen sending it to the
+  2600 core; a file with an A78 header goes by its header, whatever its name.
 - 2600 cartridges (`.a26`, `.bin`), with MiSTer's bankswitch auto-detection,
   and from 2.2.1 the ARM-based schemes too (next item).
 - **2600 ARM cartridges** (from 2.2.1): DPC+ and the CDF family (CDF, CDFJ
