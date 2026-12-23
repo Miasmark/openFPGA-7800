@@ -7,6 +7,12 @@ An Atari 7800 ProSystem core for the Analogue Pocket (openFPGA), ported from
 the current [MiSTer Atari7800 core](https://github.com/MiSTer-unstable-nightlies/Atari7800_MiSTer)
 by **Jamie Blanks (Kitrinx)** and its contributors.
 
+**From 3.0.0 this is a 7800-only core.** 2600 cartridges, with their ARM
+(DARIA), Supercharger and FA2 support, are no longer in the build: use a
+2600 core for them. Their code stays in the repository, out of the build
+(`POCKET_NO_2600`; `tools/variant_7800only.py`), and the 2.2.x releases
+keep them.
+
 This replaces the original 2022 Pocket core (Spiritualized, 1.0.2), whose
 source was never published. Its release files were in this repository until
 2.0.11 and remain in the git history (before the port's first commit).
@@ -37,8 +43,16 @@ Everything the MiSTer core does for 7800 cartridges, except as noted below:
   $3000-$FFFF, $3000-$3FFF being where the high score cartridge's ROM would
   be; for such an image the cartridge's ROM wins there (the HSC's RAM at
   $1000-$17FF stays).
-- **`.s78` images** (the 7800-only build, `tools/variant_7800only.py`): an
-  ACE cartridge's ROM without a header (an SN Cart image, such as Yoomp)
+- **The AstroCart math unit** (from 3.0.0): a game whose A78 header has
+  "ACM" at bytes 59-61 gets the AstroCart's arithmetic unit at
+  `$0420-$043F`: 16 x 16 multiply, 32 / 16 divide, square root, a
+  multiply-accumulator, a random byte generator and the trig block (turn a
+  vector by an angle; the angle and length of a vector), each result ready
+  by the 6502's next instruction. It is Jason Frowe's unit from the AstroCart
+  (`src/fpga/core/astromath/`, GPL-3.0; `MATHUNIT.md` there is its
+  definition), on the Pocket's 57.27 MHz clock. The AstroCart's own self-test
+  passes in simulation.
+- **`.s78` images** (from 3.0.0): an ACE cartridge's ROM without a header (an SN Cart image, such as Yoomp)
   runs as mapper 5, with a POKEY at $450 beside the board's SN76489 (Yoomp's
   music is POKEY). Tested on a Pocket: Yoomp starts from its `.s78` and
   plays its music. The core can't see a file's extension, so after the load
@@ -46,34 +60,12 @@ Everything the MiSTer core does for 7800 cartridges, except as noted below:
   `src/fpga/core/cart_name.sv`) and holds the console in reset until the
   answer. A headerless `.bin` is a 7800 ROM with a header's defaults (no
   bank switching flags, so linear up to 48K at the top of the address
-  space, 52K from $3000, SuperGame from 64K; no POKEY; NTSC). The 7800-only
-  build has no 2600 games, so a 2600 `.bin` no longer gets the screen
-  sending it to the 2600 core there. Any other headerless file still does,
-  with the check's status in its top-left corner
+  space, 52K from $3000, SuperGame from 64K; no POKEY; NTSC). A 2600 `.bin`
+  can't be told from one, so it no longer gets the screen sending it to a
+  2600 core. Any other headerless file still does, with the name check's
+  status in its top-left corner
   (`src/fpga/core/cart_name_osd.sv` has the cells' meaning); a file with an
   A78 header goes by its header, whatever its name.
-- 2600 cartridges (`.a26`, `.bin`), with MiSTer's bankswitch auto-detection,
-  and from 2.2.1 the ARM-based schemes too (next item).
-- **2600 ARM cartridges** (from 2.2.1): DPC+ and the CDF family (CDF, CDFJ
-  and CDFJ+), the Harmony and Melody games such as the Champ Games releases.
-  On MiSTer they run on a soft ARM7TDMI that doesn't fit the Pocket; this
-  port runs them on **DARIA**, ARIA (the BupChip's CPU, below) extended with
-  Thumb, at 38.18 MHz from 2.2.4 (36.17 MHz in 2.2.1 and 2.2.2), with its own front end for the
-  cartridge's 6507 side ([docs/DARIA_CORE.md](docs/DARIA_CORE.md)). In
-  simulation every tested game runs the same ARM code as on MiSTer, call for
-  call, with the same picture on every frame after the first. The one
-  exception is by design: at the start of Spiders' play, MiSTer is late on 16
-  calls in frames 557-572 and stretches those frames, while DARIA is on time
-  there, as the project's model of the real cartridge's chip is
-  ([docs/HARMONY_MODEL.md](docs/HARMONY_MODEL.md)). 2.2.1 and 2.2.2 were late
-  on them, as MiSTer is. Sound effects and music are the
-  same writes, landing slightly earlier or later in time (the verification
-  table below). Limits: BUS and ELF cartridges are not supported (no
-  released game uses BUS); ARM code beyond the first 64 KB of an image halts
-  the CPU (no known game has any there; [open item
-  5](docs/DARIA_CORE.md#open-items)); and the ARM chip's peripherals beyond
-  its timer and memory accelerator, such as a Melody board's optional
-  EEPROM, read as zero ([open item 19](docs/DARIA_CORE.md#open-items)).
 - The high score cartridge, which needs its firmware as a file (see
   *Firmware files* below). Its saves go in **one shared file for all games**, like the
   real HSC's single RAM: `hsc.sav` (the Pocket keeps it under
@@ -84,16 +76,12 @@ Everything the MiSTer core does for 7800 cartridges, except as noted below:
   `savekey.sav`, like the real device. A new file starts blank ($FF), as a
   real SaveKey does. *SaveKey (port 2)* = Auto turns it on
   when the A78 header asks for one (save byte bit 1, or an AtariVox/SaveKey
-  on port 2); 2600 SaveKey games need it set to On. Unlike MiSTer, the high
+  on port 2). Unlike MiSTer, the high
   score cart stays available alongside it, since each has its own file: a
   cart whose header asks for both (such as Triple Punch) gets both.
-- **FA2 saves** (Star Castle Arcade's high scores, from 2.2.4): the 256 bytes an FA2
-  cartridge keeps in its flash go in **one shared file**, `fa2.sav`, beside
-  `hsc.sav` and `savekey.sav`. A new file starts blank ($FF), as an erased
-  flash. Every FA2 game shares it; Star Castle Arcade is the only one known.
 - **AtariVox voice** (the SpeakJet speech chip on port 2), with the SaveKey
   that is the AtariVox's other half: the voice is there whenever the SaveKey
-  is on (so 2600 AtariVox games need *SaveKey (port 2)* set to On), and
+  is on, and
   *AtariVox Voice* sets its level in the mix (Off, Quiet, Normal, Loud: x4, x8 and x16, Normal about level with the game's sound). It
   is mixed into the core's output, where a real AtariVox has a jack of its
   own. The SpeakJet's sound tables are not published, so the voice is our
@@ -102,11 +90,7 @@ Everything the MiSTer core does for 7800 cartridges, except as noted below:
   the same lengths, pitches and speeds; the timbre is an approximation.
 - An optional BIOS: `7800bios.bin` in `/Assets/7800/common/`. By default the
   core skips it, as MiSTer does. Turn off *Skip BIOS* to boot 7800 games
-  through it. Unlike on MiSTer, 2600 games always start directly, without
-  the BIOS, whatever the setting: the BIOS recognises a 2600 cartridge by a
-  bus clash that the core does not reproduce, so it would miss some 2600
-  games and never start them. A 7800 game therefore needs its A78 header:
-  an image without one is taken as a 2600 game.
+  through it.
 - **The BupChip** (from 2.1.1), the Souper cartridge's music co-processor:
   Rikki & Vikki plays its whole soundtrack. On MiSTer it is firmware running
   on a soft ARM7TDMI; this port runs the same, unmodified firmware on
@@ -121,12 +105,6 @@ Everything the MiSTer core does for 7800 cartridges, except as noted below:
   inside the ROM: its `.a78` works as it is, and only `bupchip.bin` is
   needed ([docs/BUPCHIP.md](docs/BUPCHIP.md), "Music inside an ACE
   cartridge").
-- 2600 Starpath Supercharger games (`.bin` tape images, 8,448 bytes a load).
-  With the Supercharger BIOS as a file they load as from tape, loading
-  screen and all; without it a loader of the core's own loads them in about
-  0.1 s ([docs/SUPERCHARGER_FASTLOAD.md](docs/SUPERCHARGER_FASTLOAD.md)).
-  The tape keeps its place through a reset, so a compilation tape (Party
-  Mix) loads its next game after one.
 - Settings (the Pocket shows at most 16, so related ones share an entry):
   - *Difficulty*: both difficulty switches. Both start in B: games with a
     music switch (Chaotic Grill, Elevator Action) turn their music off in A,
@@ -138,32 +116,25 @@ Everything the MiSTer core does for 7800 cartridges, except as noted below:
   - *Picture*: the border on or off, and *Overscan* (below).
   - *Audio*: Stereo TIA, and a blend of the left and right channels (25%,
     50%, or full mono) for Stereo TIA and stereo carts on headphones.
-  - *2600 Video*: Flicker Blend, and De-comb, which smooths the comb
-    pattern some 2600 games draw by alternating lines between frames.
   - *Compatibility*: POKEY IRQ (off by default, as on MiSTer; some games
     drive their music from POKEY timer interrupts) and Random RAM (what
     RAM holds at power-on: real hardware starts random, and some homebrew
     seeds its randomness from it).
 - PAL games at the real PAL master clock, 14.18758 MHz instead of NTSC's
   14.31818 MHz, so they run at 50 Hz and play at the right pitch. The region
-  follows the A78 header (2600 games: their measured frame length) or the
-  *Region* setting. As on MiSTer, the PLL is retuned when the region changes,
-  which holds the core in reset for a moment; a PAL 2600 game restarts once
-  when it is recognised. PAL frames are taller than NTSC ones (274 visible
-  lines instead of 224; 288 instead of 240 for the 2600), and the Pocket's
+  follows the A78 header or the *Region* setting. As on MiSTer, the PLL is
+  retuned when the region changes, which holds the core in reset for a
+  moment. PAL frames are taller than NTSC ones (274 visible lines instead of
+  224), and the Pocket's
   display mode follows, so nothing is cut off. PAL games need no PAL BIOS
   while *Skip BIOS* is on (the default).
 - **Paddles, driving controllers and the light gun**, played with the
   D-pad (or, docked, a controller's left stick). See *Controls* below. The
-  A78 header picks them for 7800 games; 2600 games have no header, so set
-  *Port 1 Input* / *Port 2 Input* for them (Paddles for Breakout, Kaboom!,
-  Warlords; Driving for Indy 500).
+  A78 header picks them, or *Port 1 Input* / *Port 2 Input*.
 - **Dual stick** for Robotron: 2084 and other twin-stick games (MiSTer's
-  Robotron mode), the **2600 Booster Grip** (Omega Race, Thrust+), and
-  **turbo fire** on X and Y. From 2.0.14.
+  Robotron mode), and **turbo fire** on X and Y. From 2.0.14.
 - The Pocket's **display modes** (CRT and LCD looks, under *Display
-  Mode* in the Pocket's video settings). From 2.0.14. The grayscale LCD
-  look suits 2600 games played in B&W mode (L toggles it).
+  Mode* in the Pocket's video settings). From 2.0.14.
 - *Overscan* (in *Picture*) shows MARIA's whole NTSC picture: 242 lines instead of
   the 224 most games stay inside (lines 27-250, where 7800basic's 224-line
   screens sit). Games that draw into the overscan, like
@@ -187,8 +158,7 @@ Everything the MiSTer core does for 7800 cartridges, except as noted below:
   dark pixel between two such takes their hue, so stripes fill solid; runs,
   edges, flat areas and text stay exactly as in RGB
   (`src/fpga/core/artifact_color.sv`). The hue and strength are fitted to
-  *Composite*'s picture of Tower Toppler. NTSC MARIA games only: 2600 and
-  PAL games stay RGB.
+  *Composite*'s picture of Tower Toppler. NTSC only: PAL games stay RGB.
 
 ### FujiNet over the link port or cartridge slot (2.2.7)
 
@@ -275,6 +245,27 @@ link. To set one up, see [docs/FUJINET_SETUP.md](docs/FUJINET_SETUP.md).
   games the FujiNet pushes (Battleship, Ballblazer and others), against
   fujinet-pc through the same FT232H; PLAY GAME LOBBY waits for a 7800
   lobby on FujiNet's server, as on FujiNet's own 7800 hardware.
+
+### New in 3.0.0
+
+3.0.0 is a 7800-only core, with the AstroCart's math unit and more of the
+cartridges made since:
+
+- **No 2600 cartridges.** The 2600 cartridge logic, DARIA (the 2600's ARM
+  cartridges), the Supercharger and FA2 support are out of the build, with
+  the *2600 Video* setting and the Supercharger BIOS and FA2 save slots. A
+  2600 image with a name the core doesn't know gets a screen sending it to a
+  2600 core. The 2.2.x releases still play them.
+- **The AstroCart math unit**, for games whose header has "ACM" (above).
+- **BupChip music on ACE cartridges** (A78 v4 header byte 66 = `$80`): such
+  a cartridge's music is inside its ROM, so its `.a78` works as it is, with
+  only `bupchip.bin` (above). Tested on a Pocket: the State of the Art demo
+  plays its music, and Rikki & Vikki's still plays.
+- **`.s78` and headerless `.bin` images**, told apart by the file's name
+  (above). Tested on a Pocket: Yoomp starts from its `.s78` and plays its
+  music.
+- **52K linear images**: an unbanked 48-52K image sits at $3000-$FFFF, the
+  High Score Cartridge's ROM making way (above).
 
 ### New in 2.2.7
 
@@ -386,9 +377,9 @@ link. To set one up, see [docs/FUJINET_SETUP.md](docs/FUJINET_SETUP.md).
 
 | Feature | Why |
 |---|---|
-| 2600 BUS and ELF cartridges | The core shows its unsupported-cartridge screen for them, as MiSTer does for BUS0. No released game uses BUS. ELF targets a Cortex-M0+ cartridge, which needs another CPU than DARIA ([docs/DARIA_CORE.md](docs/DARIA_CORE.md), decision 6). Up to 2.1.3 every 2600 ARM scheme got this screen. |
+| 2600 cartridges | From 3.0.0 this is a 7800-only core; the 2.2.x releases play 2600 games. |
 | Trackball, keypad, mice | These need input the Pocket doesn't have. Joysticks, paddles, driving controllers and the light gun are emulated (see *Controls*). |
-| Composite options | MiSTer's Composite Smear, AGC and Comb settings: the Pocket's menu is full, so *Composite* uses their defaults. PAL composite: upstream's model and decoder are NTSC only. In 2600 mode *Composite* is built from the TIA's colour codes, so *Flicker Blend* and *De-comb*, which work on the RGB picture, do not reach it. |
+| Composite options | MiSTer's Composite Smear, AGC and Comb settings: the Pocket's menu is full, so *Composite* uses their defaults. PAL composite: upstream's model and decoder are NTSC only. |
 
 #### Why MiSTer's BupChip doesn't fit, and ARIA
 
@@ -660,7 +651,7 @@ and `sim/run_pokey_shadow.sh` runs the two side by side.
 | D-pad | Joystick |
 | A / X | Left button (fire 1); X repeats with *Turbo (X/Y)* on |
 | B / Y | Right button (fire 2); Y repeats with *Turbo (X/Y)* on |
-| L | Pause (7800) / Colour-B&W (2600) |
+| L | Pause |
 | Select | Select |
 | Start | Reset |
 
@@ -698,9 +689,8 @@ by how far the stick is pushed. The next D-pad press takes over again.
 15, 10 or 7.5 presses a second (Fast / Medium / Slow; 12.5, 8.3 and 6.25
 in PAL games). A and B stay single presses.
 
-Some 2600 paddle games read the second paddle of the pair for player 1
-(Demons to Diamonds, for one; Stella keeps a "swap paddles" list for
-them). If a paddle game ignores the D-pad, turn on *Swap Controllers*.
+If a paddle game ignores the D-pad, it may read the second paddle of the
+pair for player 1: turn on *Swap Controllers*.
 
 Paddles come in pairs: the two paddles on port 1 are controllers 1 and 2,
 the two on port 2 are controllers 3 and 4 (docked). A driving controller
@@ -720,10 +710,9 @@ files go in `/Assets/7800/common/`:
 
 | File | What it is | Size | Without it |
 |---|---|---|---|
-| `7800bios.bin` | Atari 7800 BIOS | 4 KiB (NTSC) or 16 KiB (PAL) | The core skips the BIOS, as it does by default. With it, and *Skip BIOS* off, 7800 games boot through the BIOS; 2600 games always start directly, without it. Only one can be installed: to boot PAL 7800 carts through the BIOS use the PAL one, since the NTSC BIOS checks for the signature NTSC carts carry |
+| `7800bios.bin` | Atari 7800 BIOS | 4 KiB (NTSC) or 16 KiB (PAL) | The core skips the BIOS, as it does by default. With it, and *Skip BIOS* off, 7800 games boot through the BIOS. Only one can be installed: to boot PAL 7800 carts through the BIOS use the PAL one, since the NTSC BIOS checks for the signature NTSC carts carry |
 | `highscor.rom` or `hsc.a78` | High Score Cartridge firmware: a raw 4 KiB image, or the same with an A78 header | 4 KiB (+128 byte header) | No high score cart, whatever the setting |
-| `supercharger.bin` | Starpath Supercharger BIOS | 2 KiB | Supercharger games load through the core's own loader, without the tape loading screen |
-| `bupchip.bin` | BupChip firmware (CoreTone), from MiSTer's `bupchip.hex`: `python3 tools/hex2bin.py bupchip.hex > bupchip.bin` ([docs/BUPCHIP.md](docs/BUPCHIP.md)) | 7,824 bytes (CRC32 `95b8b4f8`); up to 16 KiB | Souper games run without the BupChip's music |
+| `bupchip.bin` | BupChip firmware (CoreTone), from MiSTer's `bupchip.hex`: `python3 tools/hex2bin.py bupchip.hex > bupchip.bin` ([docs/BUPCHIP.md](docs/BUPCHIP.md)) | 7,824 bytes (CRC32 `95b8b4f8`); up to 16 KiB | Souper games, and ACE games with a BupChip, run without the BupChip's music |
 
 The core loads these when it starts. From 2.0.16 they are no longer listed
 as "Load" items in the core settings menu: the Pocket shows at most 20

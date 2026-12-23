@@ -382,35 +382,6 @@
         ]
       },
       {
-        "name": "2600 Video",
-        "id": 26,
-        "type": "list",
-        "enabled": true,
-        "persist": true,
-        "writeonly": true,
-        "address": "0x100002BC",
-        "defaultval": 0,
-        "mask": "0xFFFFFFFC",
-        "options": [
-          {
-            "value": 0,
-            "name": "Normal"
-          },
-          {
-            "value": 1,
-            "name": "Flicker Blend"
-          },
-          {
-            "value": 2,
-            "name": "De-comb"
-          },
-          {
-            "value": 3,
-            "name": "Blend + De-comb"
-          }
-        ]
-      },
-      {
         "name": "Compatibility",
         "id": 27,
         "type": "list",

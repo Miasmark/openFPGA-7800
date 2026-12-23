@@ -26,8 +26,10 @@ dist/Cores/Miasmark.7800/data.json
 dist/Cores/Miasmark.7800/interact.json
     - removes the 2600 Video setting.
 
-Run it on a copy for a trial fit; it refuses to edit a file twice. CI does
-that with the build workflow's variant input (workflow_dispatch, 7800only).
+From 3.0.0 the checkout is already the 7800-only build (this script was run
+on it), so the release is that build; on such a tree --trixie only adds
+TRIXIE, as the build workflow's trixie variant does (workflow_dispatch). It
+refuses to edit a file twice.
 
 The first trial fit (2026-12-03, seed 3, tree 73fcd78; CI runs 47133522927
 and, for the release build of the same tree, 47133527721):
@@ -59,8 +61,23 @@ DARIA_LINES = (
 NO_2600 = 'set_global_assignment -name VERILOG_MACRO "POCKET_NO_2600=1"'
 
 lines = open(qsf).read().split('\n')
+TRIXIE_LINES = [
+    '# With TRIXIE (--trixie; core/trixie/README.md).',
+    'set_global_assignment -name VERILOG_MACRO "POCKET_TRIXIE=1"',
+    'set_global_assignment -name QIP_FILE core/trixie.qip',
+]
 if NO_2600 in lines:
-    sys.exit('%s: already the 7800-only build' % qsf)
+    # From 3.0.0 the checkout is the 7800-only build already: --trixie adds
+    # TRIXIE to it, and that is all there is left to do.
+    if not trixie:
+        sys.exit('%s: already the 7800-only build' % qsf)
+    if TRIXIE_LINES[1] in lines:
+        sys.exit('%s: already has TRIXIE' % qsf)
+    i = lines.index(NO_2600) + 1
+    lines[i:i] = TRIXIE_LINES
+    open(qsf, 'w').write('\n'.join(lines))
+    print('TRIXIE added to the 7800-only build in %s' % root)
+    sys.exit(0)
 for d in DARIA_LINES:
     if d not in lines:
         sys.exit('%s: no line %r' % (qsf, d))
@@ -74,9 +91,7 @@ for l in lines:
         out.append('# logic, and no DARIA.')
         out.append(NO_2600)
         if trixie:
-            out.append('# With TRIXIE (--trixie; core/trixie/README.md).')
-            out.append('set_global_assignment -name VERILOG_MACRO "POCKET_TRIXIE=1"')
-            out.append('set_global_assignment -name QIP_FILE core/trixie.qip')
+            out += TRIXIE_LINES
 open(qsf, 'w').write('\n'.join(out))
 
 p = os.path.join(core, 'data.json')

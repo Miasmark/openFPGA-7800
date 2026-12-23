@@ -9,8 +9,8 @@
         "parameters": "0x109",
         "extensions": [
           "a78",
-          "a26",
-          "bin"
+          "bin",
+          "s78"
         ],
         "size_maximum": "0x400000",
         "address": "0x00000000"
@@ -68,19 +68,6 @@
         "address": "0x04000000"
       },
       {
-        "name": "Supercharger BIOS",
-        "id": "0x107",
-        "required": false,
-        "filename": "supercharger.bin",
-        "parameters": "0x88",
-        "extensions": [
-          "bin",
-          "rom"
-        ],
-        "size_maximum": "0x4000",
-        "address": "0x06000000"
-      },
-      {
         "name": "High Score Cart firmware (A78)",
         "id": "0x108",
         "required": false,
@@ -103,19 +90,6 @@
         ],
         "size_maximum": "0x4000",
         "address": "0x0A000000"
-      },
-      {
-        "name": "FA2 flash",
-        "id": "0x10A",
-        "required": false,
-        "filename": "fa2.sav",
-        "parameters": "0x80",
-        "nonvolatile": true,
-        "extensions": [
-          "sav"
-        ],
-        "size_maximum": "0x100",
-        "address": "0x40000000"
       }
     ]
   }
