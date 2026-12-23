@@ -41,6 +41,12 @@ set_multicycle_path -hold  1 -from [get_registers -nowarn {*|trixie_bus:trixie|o
 # answers the same way, through the same path.
 set_multicycle_path -setup 2 -from [get_registers -nowarn {*|astro_bus:astro|oe *|astro_bus:astro|dout[*]}] -to [get_clocks $clk_sys]
 set_multicycle_path -hold  1 -from [get_registers -nowarn {*|astro_bus:astro|oe *|astro_bus:astro|dout[*]}] -to [get_clocks $clk_sys]
+# Its write and RND toggles (clk_sys) are taken twice on clk_sdram and the
+# pulse is the change between the copies (astro_bus.sv), so the first copy
+# taking a toggle on the edge that launched it only moves the pulse a clock:
+# the same-edge hold check does not apply to them (3.0.0-test3 missed it by
+# 0.019 ns, Fast 0C).
+set_multicycle_path -hold 1 -from [get_registers -nowarn {*|astro_bus:astro|w_t *|astro_bus:astro|r_t}] -to [get_registers -nowarn {*|astro_bus:astro|w_t1 *|astro_bus:astro|r_t1}]
 
 # The APF data loader (clk_sdram) changes write_addr / write_data on the same
 # edge its write strobe rises, then holds them for at least ten clk_sdram

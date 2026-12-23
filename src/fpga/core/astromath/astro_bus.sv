@@ -55,15 +55,22 @@ module astro_bus (
 	end
 
 	// ---- clk_sdram: the pulses, the bus registered, the unit
-	logic        w_tq = 1'b0, r_tq = 1'b0, on_q = 1'b0, rw_q = 1'b1, dma_q = 1'b0;
+	// Each toggle is taken twice on clk_sdram and the pulse is the change
+	// between the two copies, so taking it a clock early (the same-edge
+	// hold check, which core_constraints.sdc relaxes for w_t1 / r_t1) moves
+	// the pulse a clock and loses nothing: the held address and data were
+	// launched with the toggle, a clk_sdram before the unit takes them.
+	logic        w_t1 = 1'b0, w_t2 = 1'b0, r_t1 = 1'b0, r_t2 = 1'b0;
+	logic        on_q = 1'b0, rw_q = 1'b1, dma_q = 1'b0;
 	logic [15:0] ab_q = 16'd0;
 	always_ff @(posedge clk_sdram) begin
-		w_tq <= w_t; r_tq <= r_t;
+		w_t1 <= w_t; w_t2 <= w_t1;
+		r_t1 <= r_t; r_t2 <= r_t1;
 		on_q <= on;
 		ab_q <= ab; rw_q <= rw; dma_q <= maria;
 	end
-	wire       we = w_t != w_tq;
-	wire       rd = r_t != r_tq;
+	wire       we = w_t1 != w_t2;
+	wire       rd = r_t1 != r_t2;
 	wire [7:0] rdata;
 	astromath u_math (
 		.clk       (clk_sdram),
