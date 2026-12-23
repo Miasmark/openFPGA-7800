@@ -86,6 +86,8 @@ module tb_load;
 	logic cart_download = 1'b0;
 `ifdef POCKET_NO_2600
 	logic name_tog = 1'b0, name_s78 = 1'b0;   // cart_name.sv's answer (core_top.v)
+	logic [39:0] name_dbg = 40'd0;            // its status (+namedbg=HEX: shown on the 2600 screen)
+	initial void'($value$plusargs("namedbg=%h", name_dbg));
 `endif
 	logic hscfw_download = 1'b0, arfw_download = 1'b0, bupfw_download = 1'b0;
 	// +bios=FILE: a 7800 BIOS through its data slot, before the cartridge
@@ -290,7 +292,7 @@ module tb_load;
 `endif
 		.clk_sys(clk_sys), .clk_sdram(clk_sdram), .pll_locked(pll_locked_tb), .pll_busy(pll_busy_tb), .reset_in(reset_in | fn_restart_q),
 `ifdef POCKET_NO_2600
-		.cart_name_tog(name_tog), .cart_name_s78(name_s78),
+		.cart_name_tog(name_tog), .cart_name_s78(name_s78), .cart_name_dbg(name_dbg),
 `endif
 		.cart_download(cart_download | fn_sel_q), .bios_download(bios_download),
 		.hscfw_download(hscfw_download), .arfw_download(arfw_download),

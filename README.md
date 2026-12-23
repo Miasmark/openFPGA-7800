@@ -43,7 +43,9 @@ Everything the MiSTer core does for 7800 cartridges, except as noted below:
   it asks the Pocket for the cartridge's path (target command `0x0190`,
   `src/fpga/core/cart_name.sv`) and holds the console in reset until the
   answer. Any other headerless file still gets the screen sending it to the
-  2600 core; a file with an A78 header goes by its header, whatever its name.
+  2600 core, with the check's status in its top-left corner
+  (`src/fpga/core/cart_name_osd.sv` has the cells' meaning); a file with an
+  A78 header goes by its header, whatever its name.
 - 2600 cartridges (`.a26`, `.bin`), with MiSTer's bankswitch auto-detection,
   and from 2.2.1 the ARM-based schemes too (next item).
 - **2600 ARM cartridges** (from 2.2.1): DPC+ and the CDF family (CDF, CDFJ

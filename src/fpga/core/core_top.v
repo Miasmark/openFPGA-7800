@@ -681,6 +681,7 @@ end
 // cartridge in the 7800-only build. The console waits in reset for the
 // answer (name_hold, into core_reset below).
     wire            name_getfile, name_hold, name_tog, name_s78;
+    wire    [39:0]  name_dbg;
     assign target_buffer_resp_struct = 32'h50000000;
 cart_name #(.SLOT(16'h0100), .NAME_ADDR(32'h50000000)) cart_name (
     .clk             ( clk_74a ),
@@ -696,7 +697,8 @@ cart_name #(.SLOT(16'h0100), .NAME_ADDR(32'h50000000)) cart_name (
     .getfile         ( name_getfile ),
     .hold            ( name_hold ),
     .tog             ( name_tog ),
-    .s78             ( name_s78 )
+    .s78             ( name_s78 ),
+    .dbg             ( name_dbg )
 );
 always @(posedge clk_74a) begin
     target_dataslot_getfile <= name_getfile;
@@ -943,6 +945,7 @@ atari7800_pocket atari (
 `ifdef POCKET_NO_2600
     .cart_name_tog  ( name_tog ),        // clk_74a; atari7800_pocket syncs it
     .cart_name_s78  ( name_s78 ),
+    .cart_name_dbg  ( name_dbg ),
 `endif
 
     // cart_download and ioctl_*_r carry a FujiNet swap's load as well as

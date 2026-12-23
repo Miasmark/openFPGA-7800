@@ -171,7 +171,7 @@ grep -q '^set_global_assignment -name VERILOG_MACRO "POCKET_NO_2600=1"' "$FPGA/a
 if [ "${NO_2600:-$QSF_NO_2600}" = 1 ]; then
 	[ "$DARIA_ON" = 1 ] && { echo "run_sim.sh: NO_2600=1 needs DARIA=0" >&2; exit 1; }
 	BUP_DEFS="$BUP_DEFS -DPOCKET_NO_2600"
-	SRCS+=("$FPGA/core/cart2600_stub.sv")
+	SRCS+=("$FPGA/core/cart2600_stub.sv" "$FPGA/core/cart_name_osd.sv")
 fi
 # TRIXIE (POCKET_TRIXIE, src/fpga/core/trixie): TRIXIE=1 builds it in; the
 # geometry processor's ROM comes from trixie_fw.hex in simulation.

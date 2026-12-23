@@ -129,7 +129,7 @@ module tb_system;
 `endif
 		.clk_sys(clk_sys), .clk_sdram(clk_sdram), .pll_locked(pll_locked_tb), .pll_busy(pll_busy_tb), .reset_in(reset_in),
 `ifdef POCKET_NO_2600
-		.cart_name_tog(1'b0), .cart_name_s78(1'b0),
+		.cart_name_tog(1'b0), .cart_name_s78(1'b0), .cart_name_dbg(40'd0),
 `endif
 		.cart_download(1'b0), .bios_download(1'b0), .hscfw_download(1'b0), .arfw_download(1'b0), .ioctl_wr(1'b0), .ioctl_addr(25'd0), .ioctl_dout(8'd0),
 		.region_setting(region), .palette_temp(2'd0), .hsc_setting(2'd2), .show_overscan(overscan),

@@ -17,10 +17,13 @@ module tb_cart_name;
 	logic [31:0] baddr = 0, bdata = 0;
 	logic  [2:0] err = 0;
 	wire         getfile, hold, tog, s78;
+	wire  [39:0] dbg;
+	int          dl_clocks = 20;	// the load's length in clocks
+	bit          rev = 0;		// the host's words in the other byte order
 	cart_name #(.SLOT(16'h0100), .NAME_ADDR(32'h50000000), .TIMEOUT_BITS(12)) dut (
 		.clk, .reset_n, .is_downloading(is_dl), .requestwrite(rq), .requestwrite_id(rq_id),
 		.bridge_wr(bwr), .bridge_addr(baddr), .bridge_wr_data(bdata),
-		.dataslot_done(done), .dataslot_err(err), .getfile, .hold, .tog, .s78);
+		.dataslot_done(done), .dataslot_err(err), .getfile, .hold, .tog, .s78, .dbg);
 
 	int bad = 0, n = 0, gets = 0;
 	always @(posedge clk) if (getfile) gets++;
@@ -28,7 +31,7 @@ module tb_cart_name;
 	task automatic load(input [15:0] slot);
 		@(posedge clk); reset_n <= 0; rq <= 1; rq_id <= slot; is_dl <= 1;
 		@(posedge clk); rq <= 0;
-		repeat (20) @(posedge clk);
+		repeat (dl_clocks) @(posedge clk);
 		is_dl <= 0;
 		repeat (5) @(posedge clk);
 		reset_n <= 1;
@@ -43,7 +46,8 @@ module tb_cart_name;
 		for (int w = 0; w < words; w++) begin
 			repeat (4) @(posedge clk);
 			baddr <= 32'h50000000 + 4 * w;
-			bdata <= {b[4 * w], b[4 * w + 1], b[4 * w + 2], b[4 * w + 3]};
+			bdata <= rev ? {b[4 * w + 3], b[4 * w + 2], b[4 * w + 1], b[4 * w]}
+			             : {b[4 * w], b[4 * w + 1], b[4 * w + 2], b[4 * w + 3]};
 			bwr <= 1;
 			repeat (2) @(posedge clk);	// held two clocks: one write
 			bwr <= 0;
@@ -67,7 +71,12 @@ module tb_cart_name;
 		load(16'h0100);
 		t0 = tog;
 		g0 = gets;
-		wait (getfile); @(posedge clk);
+		for (int i = 0; i < 50000 && gets == g0; i++) @(posedge clk);
+		if (gets == g0) begin
+			bad++; n++;
+			$display("BAD %s: no question (hold %0d, tog %0d)", label, hold, tog);
+			return;
+		end
 		if (!hold) begin bad++; $display("BAD %s: hold low while asking", label); end
 		answer(path, words, e, nul_pad);
 		check(label, exp_s78, t0);
@@ -95,6 +104,24 @@ module tb_cart_name;
 		one("error result", "/Assets/7800/x/game.s78", 0, 3'd1);
 		one("only the words up to the NUL written", "/Assets/7800/x/z.s78", 1, 0, 6);
 		one("bytes after the NUL not zero", "/Assets/7800/x/z.s78", 1, 0, 64, 0);
+		// a load longer than the timeout (a 512 KiB image on the Pocket): the
+		// timeout counts from the question
+		dl_clocks = 20000;
+		one("load longer than the timeout", "/Assets/7800/x/Yoomp.s78", 1);
+		dl_clocks = 20;
+		// the struct's words in the other byte order
+		rev = 1;
+		one("reversed byte order, .s78", "/Assets/7800/x/Yoomp.s78", 1);
+		one("reversed byte order, .bin", "/Assets/7800/x/game.bin", 0);
+		rev = 0;
+		// the status for the screen: asked, answered, no timeout, no error,
+		// NUL seen, written, bridge-order match; the last characters
+		one("status", "/a/b.s78", 1);
+		repeat (3) @(posedge clk);
+		n++;
+		if (dbg[39:32] !== 8'b1100_1110 || dbg[31:0] !== ".s78") begin
+			bad++; $display("BAD status %08b %08x", dbg[39:32], dbg[31:0]);
+		end else $display("ok  status: %08b \"%s\"", dbg[39:32], dbg[31:0]);
 		// done still high from the last command: the answer is its next rise
 		begin
 			automatic logic t0;
@@ -120,6 +147,8 @@ module tb_cart_name;
 			wait (getfile); @(posedge clk);
 			repeat (5000) @(posedge clk);
 			check("no answer: timeout", 0, t0);
+			n++;
+			if (dbg[39:37] !== 3'b101) begin bad++; $display("BAD timeout status %08b", dbg[39:32]); end
 		end
 		$display("result: %0d checks, %0d bad", n + 3, bad);
 		$finish;

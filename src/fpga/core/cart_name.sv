@@ -18,12 +18,20 @@
 // takes them with bridge_endian_little low. The struct's bytes are read in
 // order and the last four before the NUL kept, in lower case.
 //
-//   hold   high from the cartridge slot's requestwrite until the answer, or a
-//          timeout of 2^24 clk_74a (0.23 s) when none comes; core_top holds
-//          the console in reset meanwhile, so the cartridge's mapper is
-//          settled before its first cycle.
+//   hold   high from the cartridge slot's requestwrite until the answer, or
+//          2^25 clk_74a (0.45 s) after asking when none comes (counted from
+//          the question, not the load: a 512 KiB load alone can take longer);
+//          core_top holds the console in reset meanwhile, so the cartridge's
+//          mapper is settled before its first cycle.
 //   tog    flips with each answer (and each timeout); s78 is the answer:
 //          the path ends in ".s78", in any case, and the command returned 0.
+//          The documentation does not give the struct's byte order within a
+//          bridge word, so the path is read both ways: in bridge order (the
+//          first byte in bits 31:24, as file data comes) and reversed.
+//   dbg    for the 7800-only build's 2600 screen (cart_name_osd.sv):
+//          {asked, answered, timed out, error result, NUL seen, a struct
+//          word written, ".s78" in bridge order, ".s78" reversed}, then the
+//          last four characters in bridge order.
 //
 // target_dataslot_done stays high from one command's end until the next
 // command starts, so after asking, the answer is the next rising edge of
@@ -37,7 +45,7 @@
 module cart_name #(
 	parameter logic [15:0] SLOT = 16'h0100,
 	parameter logic [31:0] NAME_ADDR = 32'h50000000,
-	parameter int          TIMEOUT_BITS = 24        // the bench shortens it
+	parameter int          TIMEOUT_BITS = 25        // the bench shortens it
 ) (
 	input  wire        clk,                 // clk_74a
 	input  wire        reset_n,             // the host's: the core may run
@@ -55,31 +63,43 @@ module cart_name #(
 	output logic       getfile,             // core_bridge_cmd's target_dataslot_getfile
 	output logic       hold,
 	output logic       tog,
-	output logic       s78
+	output logic       s78,
+	output logic [39:0] dbg
 );
 	initial getfile = 1'b0;
 	initial hold = 1'b0;
 	initial tog = 1'b0;
 	initial s78 = 1'b0;
 
-	logic        asked = 1'b0, done_q = 1'b1, nul = 1'b0, wr_q = 1'b0;
-	logic [31:0] last = 32'd0;
+	logic        asked = 1'b0, done_q = 1'b1, nul = 1'b0, nul_r = 1'b0, wr_q = 1'b0;
+	logic [31:0] last = 32'd0, last_r = 32'd0;     // bridge order, reversed
 	logic [TIMEOUT_BITS-1:0] timeout = '0;
+	logic        answered = 1'b0, timed_out = 1'b0, err_nz = 1'b0, wrote = 1'b0;
+	initial dbg = 40'd0;
+	always_ff @(posedge clk)
+		dbg <= {asked, answered, timed_out, err_nz, nul, wrote, last == ".s78", last_r == ".s78", last};
 
 	function automatic logic [7:0] lc(input logic [7:0] c);
 		return (c >= "A" && c <= "Z") ? c + 8'd32 : c;
 	endfunction
 
-	// the struct's four bytes in this write, in order, after the ones before
-	logic [31:0] last_n;
-	logic        nul_n;
+	// the struct's four bytes in this write, in order, after the ones before:
+	// in bridge order (bits 31:24 first) and reversed (bits 7:0 first)
+	logic [31:0] last_n, last_rn;
+	logic        nul_n, nul_rn;
 	always_comb begin
 		last_n = last;
 		nul_n = nul;
+		last_rn = last_r;
+		nul_rn = nul_r;
 		for (int k = 3; k >= 0; k--) begin
 			if (!nul_n) begin
 				if (bridge_wr_data[8 * k +: 8] == 8'd0) nul_n = 1'b1;
 				else last_n = {last_n[23:0], lc(bridge_wr_data[8 * k +: 8])};
+			end
+			if (!nul_rn) begin
+				if (bridge_wr_data[8 * (3 - k) +: 8] == 8'd0) nul_rn = 1'b1;
+				else last_rn = {last_rn[23:0], lc(bridge_wr_data[8 * (3 - k) +: 8])};
 			end
 		end
 	end
@@ -93,30 +113,41 @@ module cart_name #(
 			hold <= 1'b1;
 			asked <= 1'b0;
 			timeout <= '0;
+			answered <= 1'b0;
+			timed_out <= 1'b0;
+			err_nz <= 1'b0;
+			wrote <= 1'b0;
 		end else if (hold) begin
-			timeout <= timeout + 1'b1;
 			if (!asked) begin
 				if (reset_n && !is_downloading) begin
 					getfile <= 1'b1;
 					asked <= 1'b1;
 					nul <= 1'b0;
+					nul_r <= 1'b0;
 					last <= 32'd0;
+					last_r <= 32'd0;
 				end
 			end else begin
+				timeout <= timeout + 1'b1;
 				if (name_wr) begin
 					last <= last_n;
 					nul <= nul_n;
+					last_r <= last_rn;
+					nul_r <= nul_rn;
+					wrote <= 1'b1;
 				end
 				if (dataslot_done && !done_q) begin
-					s78 <= dataslot_err == 3'd0 && last == ".s78";
+					s78 <= dataslot_err == 3'd0 && (last == ".s78" || last_r == ".s78");
 					tog <= !tog;
 					hold <= 1'b0;
+					answered <= 1'b1;
+					err_nz <= dataslot_err != 3'd0;
+				end else if (&timeout) begin
+					s78 <= 1'b0;
+					tog <= !tog;
+					hold <= 1'b0;
+					timed_out <= 1'b1;
 				end
-			end
-			if (&timeout) begin
-				s78 <= 1'b0;
-				tog <= !tog;
-				hold <= 1'b0;
 			end
 		end
 	end

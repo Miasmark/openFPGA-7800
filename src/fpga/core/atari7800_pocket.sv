@@ -38,6 +38,7 @@ module atari7800_pocket
 	// without a header). The console is in reset until then.
 	input  wire        cart_name_tog,
 	input  wire        cart_name_s78,
+	input  wire [39:0] cart_name_dbg,    // the check's status, for the 2600 screen (cart_name_osd.sv)
 `endif
 
 	// Download stream (clk_sys, one clk_sys cycle per byte)
@@ -1099,6 +1100,31 @@ wire [7:0] pic_r = (gun_en & gun_target) ? 8'd255 : core_r;
 wire [7:0] pic_g = (gun_en & gun_target) ? 8'd0   : core_g;
 wire [7:0] pic_b = (gun_en & gun_target) ? 8'd0   : core_b;
 
+// The 7800-only build: the cartridge name check's status over the 2600
+// screen (cart_name_osd.sv), so a headerless file not taken for an .s78
+// shows why.
+`ifdef POCKET_NO_2600
+wire [7:0] pic2_r, pic2_g, pic2_b;
+cart_name_osd name_osd
+(
+	.clk     (clk_sys),
+	.en      (tia_mode),
+	.dbg     (cart_name_dbg),
+	.ce_pix  (rgb_ce),
+	.hblank  (rgb_hb),
+	.vblank  (rgb_vb),
+	.vsync   (rgb_vs),
+	.r_in    (pic_r),
+	.g_in    (pic_g),
+	.b_in    (pic_b),
+	.r_out   (pic2_r),
+	.g_out   (pic2_g),
+	.b_out   (pic2_b)
+);
+`else
+wire [7:0] pic2_r = pic_r, pic2_g = pic_g, pic2_b = pic_b;
+`endif
+
 always @(*) begin
 	// P2 F1, P2 F2, P1 F1, P1 F2
 	idump = tia_en ? {(|portb_type ? 1'b0 : ~joyb[5]), 1'd0, (|porta_type ? 1'b0 : ~joya[5]), 1'd0} :
@@ -2114,22 +2140,22 @@ bup_status_osd bup_osd
 	.ce_pix  (rgb_ce),
 	.hblank  (rgb_hb),
 	.vblank  (rgb_vb),
-	.r_in    (pic_r),
-	.g_in    (pic_g),
-	.b_in    (pic_b),
+	.r_in    (pic2_r),
+	.g_in    (pic2_g),
+	.b_in    (pic2_b),
 	.r_out   (rgb_r),
 	.g_out   (rgb_g),
 	.b_out   (rgb_b)
 );
 `else
-assign rgb_r = pic_r;
-assign rgb_g = pic_g;
-assign rgb_b = pic_b;
+assign rgb_r = pic2_r;
+assign rgb_g = pic2_g;
+assign rgb_b = pic2_b;
 `endif
 `else
-assign rgb_r = pic_r;
-assign rgb_g = pic_g;
-assign rgb_b = pic_b;
+assign rgb_r = pic2_r;
+assign rgb_g = pic2_g;
+assign rgb_b = pic2_b;
 `endif
 
 // Composite video (the Composite setting): top.sv's composite_out, the 7800's
