@@ -504,7 +504,17 @@ end
 // bridge host commands
 // synchronous to clk_74a
     wire            status_boot_done = pll_core_locked_s;
-    wire            status_setup_done = pll_core_locked_s; // rising edge triggers a target command
+    // Setup is done once, at the first lock: its rising edge makes
+    // core_bridge_cmd send the host "ready to run" (0x0140) and wait for the
+    // host's answer before any other target command. A region retune
+    // (pll_region.v) unlocks the PLL and locks it again; following the lock,
+    // this rose again mid-session, and the host does not answer a second
+    // 0x0140, so every later target command waited for ever: the cartridge
+    // name check (cart_name.sv) timed out on each load after a PAL/NTSC
+    // change (3.0.0-test2 on a Pocket).
+    reg             setup_done_r = 1'b0;
+always @(posedge clk_74a) if (pll_core_locked_s) setup_done_r <= 1'b1;
+    wire            status_setup_done = setup_done_r;
     wire            status_running = reset_n; // we are running as soon as reset_n goes high
 
     wire            dataslot_requestread;
