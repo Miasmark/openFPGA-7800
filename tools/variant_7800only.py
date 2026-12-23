@@ -19,10 +19,10 @@ src/fpga/ap_core.qsf
       core/trixie.qip: TRIXIE, the 3D accelerator (core/trixie/README.md).
 dist/Cores/Miasmark.7800/data.json
     - removes the Supercharger BIOS (0x107) and FA2 flash (0x10A) slots;
-    - the Cartridge slot no longer offers .a26 (.bin stays: a 7800 image
-      without a header is a .bin too), and offers .s78: an ACE cartridge's
-      ROM without a header (an SN Cart image), which the core recognises
-      by its name (core/cart_name.sv).
+    - the Cartridge slot no longer offers .a26, and offers .s78: an ACE
+      cartridge's ROM without a header (an SN Cart image). A headerless
+      .bin is a 7800 ROM with a header's defaults (linear up to 52K); the
+      core tells them apart by name (core/cart_name.sv).
 dist/Cores/Miasmark.7800/interact.json
     - removes the 2600 Video setting.
 

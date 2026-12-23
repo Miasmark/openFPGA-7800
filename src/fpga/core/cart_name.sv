@@ -4,9 +4,10 @@
 //
 // The core receives a data slot's bytes, never its name. In the release
 // build that is enough: a file without an A78 header is a 2600 game. The
-// 7800-only build has no 2600 games, so one headerless format can mean a 7800
-// cartridge: a file named .s78 is an ACE cartridge (an SN Cart's ROM image),
-// and any other headerless file still gets the screen sending it to the 2600
+// 7800-only build has no 2600 games, so headerless files can be 7800
+// cartridges, told apart by name: .s78 is an ACE cartridge (an SN Cart's ROM
+// image), .bin a 7800 ROM with the header's defaults (linear up to 52K), and
+// any other headerless file still gets the screen sending it to the 2600
 // core.
 //
 // After the cartridge slot loads, once the host lets the core run (reset_n,
@@ -23,15 +24,16 @@
 //          the question, not the load: a 512 KiB load alone can take longer);
 //          core_top holds the console in reset meanwhile, so the cartridge's
 //          mapper is settled before its first cycle.
-//   tog    flips with each answer (and each timeout); s78 is the answer:
-//          the path ends in ".s78", in any case, and the command returned 0.
+//   tog    flips with each answer (and each timeout); s78 and bin are the
+//          answer: the path ends in ".s78" or ".bin", in any case, and the
+//          command returned 0.
 //          The documentation does not give the struct's byte order within a
 //          bridge word, so the path is read both ways: in bridge order (the
 //          first byte in bits 31:24, as file data comes) and reversed.
 //   dbg    for the 7800-only build's 2600 screen (cart_name_osd.sv):
 //          {asked, answered, timed out, error result, NUL seen, a struct
-//          word written, ".s78" in bridge order, ".s78" reversed}, then the
-//          last four characters in bridge order.
+//          word written, ".s78" (either order), ".bin" (either order)}, then
+//          the last four characters in bridge order.
 //
 // target_dataslot_done stays high from one command's end until the next
 // command starts, so after asking, the answer is the next rising edge of
@@ -64,12 +66,14 @@ module cart_name #(
 	output logic       hold,
 	output logic       tog,
 	output logic       s78,
+	output logic       bin,
 	output logic [39:0] dbg
 );
 	initial getfile = 1'b0;
 	initial hold = 1'b0;
 	initial tog = 1'b0;
 	initial s78 = 1'b0;
+	initial bin = 1'b0;
 
 	logic        asked = 1'b0, done_q = 1'b1, nul = 1'b0, nul_r = 1'b0, wr_q = 1'b0;
 	logic [31:0] last = 32'd0, last_r = 32'd0;     // bridge order, reversed
@@ -77,7 +81,7 @@ module cart_name #(
 	logic        answered = 1'b0, timed_out = 1'b0, err_nz = 1'b0, wrote = 1'b0;
 	initial dbg = 40'd0;
 	always_ff @(posedge clk)
-		dbg <= {asked, answered, timed_out, err_nz, nul, wrote, last == ".s78", last_r == ".s78", last};
+		dbg <= {asked, answered, timed_out, err_nz, nul, wrote, is_s78, is_bin, last};
 
 	function automatic logic [7:0] lc(input logic [7:0] c);
 		return (c >= "A" && c <= "Z") ? c + 8'd32 : c;
@@ -103,6 +107,8 @@ module cart_name #(
 			end
 		end
 	end
+	wire is_s78 = last == ".s78" || last_r == ".s78";
+	wire is_bin = last == ".bin" || last_r == ".bin";
 	wire name_wr = bridge_wr && !wr_q && bridge_addr[31:8] == NAME_ADDR[31:8];
 
 	always_ff @(posedge clk) begin
@@ -137,13 +143,15 @@ module cart_name #(
 					wrote <= 1'b1;
 				end
 				if (dataslot_done && !done_q) begin
-					s78 <= dataslot_err == 3'd0 && (last == ".s78" || last_r == ".s78");
+					s78 <= dataslot_err == 3'd0 && is_s78;
+					bin <= dataslot_err == 3'd0 && is_bin;
 					tog <= !tog;
 					hold <= 1'b0;
 					answered <= 1'b1;
 					err_nz <= dataslot_err != 3'd0;
 				end else if (&timeout) begin
 					s78 <= 1'b0;
+					bin <= 1'b0;
 					tog <= !tog;
 					hold <= 1'b0;
 					timed_out <= 1'b1;

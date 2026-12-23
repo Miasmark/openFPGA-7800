@@ -44,8 +44,12 @@ Everything the MiSTer core does for 7800 cartridges, except as noted below:
   plays its music. The core can't see a file's extension, so after the load
   it asks the Pocket for the cartridge's path (target command `0x0190`,
   `src/fpga/core/cart_name.sv`) and holds the console in reset until the
-  answer. Any other headerless file still gets the screen sending it to the
-  2600 core, with the check's status in its top-left corner
+  answer. A headerless `.bin` is a 7800 ROM with a header's defaults (no
+  bank switching flags, so linear up to 48K at the top of the address
+  space, 52K from $3000, SuperGame from 64K; no POKEY; NTSC). The 7800-only
+  build has no 2600 games, so a 2600 `.bin` no longer gets the screen
+  sending it to the 2600 core there. Any other headerless file still does,
+  with the check's status in its top-left corner
   (`src/fpga/core/cart_name_osd.sv` has the cells' meaning); a file with an
   A78 header goes by its header, whatever its name.
 - 2600 cartridges (`.a26`, `.bin`), with MiSTer's bankswitch auto-detection,

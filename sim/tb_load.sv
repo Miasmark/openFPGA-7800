@@ -85,7 +85,7 @@ module tb_load;
 	logic [5:0] fa2_addr = 0; logic fa2_wr = 0, fa2_rd = 0; logic [31:0] fa2_din = 0; wire [31:0] fa2_dout;
 	logic cart_download = 1'b0;
 `ifdef POCKET_NO_2600
-	logic name_tog = 1'b0, name_s78 = 1'b0;   // cart_name.sv's answer (core_top.v)
+	logic name_tog = 1'b0, name_s78 = 1'b0, name_bin = 1'b0;   // cart_name.sv's answer (core_top.v)
 	logic [39:0] name_dbg = 40'd0;            // its status (+namedbg=HEX: shown on the 2600 screen)
 	initial void'($value$plusargs("namedbg=%h", name_dbg));
 `endif
@@ -292,7 +292,7 @@ module tb_load;
 `endif
 		.clk_sys(clk_sys), .clk_sdram(clk_sdram), .pll_locked(pll_locked_tb), .pll_busy(pll_busy_tb), .reset_in(reset_in | fn_restart_q),
 `ifdef POCKET_NO_2600
-		.cart_name_tog(name_tog), .cart_name_s78(name_s78), .cart_name_dbg(name_dbg),
+		.cart_name_tog(name_tog), .cart_name_s78(name_s78), .cart_name_bin(name_bin), .cart_name_dbg(name_dbg),
 `endif
 		.cart_download(cart_download | fn_sel_q), .bios_download(bios_download),
 		.hscfw_download(hscfw_download), .arfw_download(arfw_download),
@@ -1915,12 +1915,14 @@ module tb_load;
 			repeat (100) @(posedge clk_sys);
 `ifdef POCKET_NO_2600
 			// The cartridge's name, as core_top's cart_name.sv reports it after
-			// the load (the console still in reset): +s78 says it ends in .s78.
+			// the load (the console still in reset): +s78 says it ends in .s78,
+			// +bin78 in .bin.
 			name_s78 = $test$plusargs("s78");
+			name_bin = $test$plusargs("bin78");
 			name_tog = !name_tog;
 			repeat (100) @(posedge clk_sys);
-			$display("NAME s78=%0d: cart_is_7800=%0d tia_mode=%0d cart_mapper=%0d cart_size=%0d",
-				name_s78, dut.cart_is_7800, dut.tia_mode, dut.cart_mapper, dut.cart_size);
+			$display("NAME s78=%0d bin=%0d: cart_is_7800=%0d tia_mode=%0d cart_mapper=%0d cart_size=%0d",
+				name_s78, name_bin, dut.cart_is_7800, dut.tia_mode, dut.cart_mapper, dut.cart_size);
 `endif
 		end
 `ifdef POCKET_BUPCHIP

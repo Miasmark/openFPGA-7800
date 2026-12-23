@@ -9,7 +9,7 @@
 //
 //   row 0  green: the core asked, the host answered; red: it timed out, the
 //          answer was an error; green: a NUL ended the path, the struct was
-//          written, ".s78" in bridge order, ".s78" in reversed order
+//          written, ".s78" (either byte order), ".bin" (either byte order)
 //   rows 1-4  cyan: the last four characters of the path, in bridge order
 //          (lower case), one byte a row
 //

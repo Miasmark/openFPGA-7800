@@ -38,6 +38,7 @@ module atari7800_pocket
 	// without a header). The console is in reset until then.
 	input  wire        cart_name_tog,
 	input  wire        cart_name_s78,
+	input  wire        cart_name_bin,    // with it: the name ends in .bin (a 7800 ROM without a header)
 	input  wire [39:0] cart_name_dbg,    // the check's status, for the 2600 screen (cart_name_osd.sv)
 `endif
 
@@ -261,10 +262,10 @@ reg   [7:0] cart_region, cart_save, cart_xm, header_mapper, header_version;
 reg   [7:0] header_audio_hi = 8'd0;	// v4 byte 66, the audio field's high byte
 reg   [7:0] joy0_type, joy1_type;
 reg         cart_is_7800;
-// A headerless .s78 (7800-only build): an ACE cartridge, mapper 5 with the
-// rest of a header's defaults. cart_is_7800 includes it; cart_a78 is a real
-// A78 header, for what only a header can say (its declared size, TRIXIE's
-// signature).
+// A headerless .s78 or .bin (7800-only build): a 7800 cartridge with a
+// header's defaults, an .s78 an ACE cartridge (mapper 5). cart_is_7800
+// includes it; cart_a78 is a real A78 header, for what only a header can say
+// (its declared size, TRIXIE's signature).
 reg         s78_on = 1'b0;
 wire        cart_a78 = cart_is_7800 & ~s78_on;
 `ifdef POCKET_NO_2600
@@ -387,17 +388,25 @@ always @(posedge clk_sys) begin
 	name_t <= {name_t[1:0], cart_name_tog};
 	if (cart_download)
 		s78_on <= 1'b0;
-	else if (name_t[2] != name_t[1] && cart_name_s78 && cart_loaded && cart_header != "ATARI") begin
+	else if (name_t[2] != name_t[1] && (cart_name_s78 || cart_name_bin) && cart_loaded && cart_header != "ATARI") begin
 		s78_on <= 1'b1;
 		tia_mode <= 1'b0;
 		header_version <= 8'd4;
-		header_mapper <= 8'd5;      // ACE
-		// and a POKEY at $450 (cart type bit 6): Yoomp's music is POKEY, as a
-		// VGM stream, beside the board's SN76489 at $043F; nothing on the
-		// ACE board sits at $0450-$045F
-		cart_flags <= 16'h0040;
 		joy0_type <= 8'd1;
 		joy1_type <= 8'd1;
+		if (cart_name_s78) begin
+			header_mapper <= 8'd5;      // ACE
+			// and a POKEY at $450 (cart type bit 6): Yoomp's music is POKEY, as a
+			// VGM stream, beside the board's SN76489 at $043F; nothing on the
+			// ACE board sits at $0450-$045F
+			cart_flags <= 16'h0040;
+		end else begin
+			// .bin: no mapper byte, no flags. cart.sv maps it by its size, as
+			// an A78 without bank flags: linear up to 48K at the top of the
+			// address space, 52K from $3000, SuperGame from 64K.
+			header_mapper <= 8'd0;
+			cart_flags <= 16'h0000;
+		end
 	end
 `endif
 end

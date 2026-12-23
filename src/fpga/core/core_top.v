@@ -677,10 +677,10 @@ always @(posedge clk_74a) begin
 end
 
 `ifdef POCKET_NO_2600
-// The cartridge's file name (cart_name.sv): a headerless .s78 is an ACE
-// cartridge in the 7800-only build. The console waits in reset for the
+// The cartridge's file name (cart_name.sv): in the 7800-only build a
+// headerless .s78 is an ACE cartridge, a headerless .bin a plain 7800 ROM. The console waits in reset for the
 // answer (name_hold, into core_reset below).
-    wire            name_getfile, name_hold, name_tog, name_s78;
+    wire            name_getfile, name_hold, name_tog, name_s78, name_bin;
     wire    [39:0]  name_dbg;
     assign target_buffer_resp_struct = 32'h50000000;
 cart_name #(.SLOT(16'h0100), .NAME_ADDR(32'h50000000)) cart_name (
@@ -698,6 +698,7 @@ cart_name #(.SLOT(16'h0100), .NAME_ADDR(32'h50000000)) cart_name (
     .hold            ( name_hold ),
     .tog             ( name_tog ),
     .s78             ( name_s78 ),
+    .bin             ( name_bin ),
     .dbg             ( name_dbg )
 );
 always @(posedge clk_74a) begin
@@ -945,6 +946,7 @@ atari7800_pocket atari (
 `ifdef POCKET_NO_2600
     .cart_name_tog  ( name_tog ),        // clk_74a; atari7800_pocket syncs it
     .cart_name_s78  ( name_s78 ),
+    .cart_name_bin  ( name_bin ),
     .cart_name_dbg  ( name_dbg ),
 `endif
 

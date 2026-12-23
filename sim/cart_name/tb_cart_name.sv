@@ -16,14 +16,14 @@ module tb_cart_name;
 	logic [15:0] rq_id = 0;
 	logic [31:0] baddr = 0, bdata = 0;
 	logic  [2:0] err = 0;
-	wire         getfile, hold, tog, s78;
+	wire         getfile, hold, tog, s78, bin;
 	wire  [39:0] dbg;
 	int          dl_clocks = 20;	// the load's length in clocks
 	bit          rev = 0;		// the host's words in the other byte order
 	cart_name #(.SLOT(16'h0100), .NAME_ADDR(32'h50000000), .TIMEOUT_BITS(12)) dut (
 		.clk, .reset_n, .is_downloading(is_dl), .requestwrite(rq), .requestwrite_id(rq_id),
 		.bridge_wr(bwr), .bridge_addr(baddr), .bridge_wr_data(bdata),
-		.dataslot_done(done), .dataslot_err(err), .getfile, .hold, .tog, .s78, .dbg);
+		.dataslot_done(done), .dataslot_err(err), .getfile, .hold, .tog, .s78, .bin, .dbg);
 
 	int bad = 0, n = 0, gets = 0;
 	always @(posedge clk) if (getfile) gets++;
@@ -55,14 +55,19 @@ module tb_cart_name;
 		repeat (3) @(posedge clk); err <= e; done <= 1;
 	endtask
 
-	task automatic check(input string label, input bit exp_s78, input logic t0);
+	task automatic check(input string label, input bit exp_s78, input logic t0, input bit exp_bin = 0);
 		repeat (5) @(posedge clk);
 		n++;
-		if (hold || s78 !== exp_s78 || tog === t0) begin
+		if (hold || s78 !== exp_s78 || bin !== exp_bin || tog === t0) begin
 			bad++;
-			$display("BAD %s: hold %0d s78 %0d (want %0d) tog %0d (was %0d)", label, hold, s78, exp_s78, tog, t0);
-		end else $display("ok  %s: s78 %0d", label, s78);
+			$display("BAD %s: hold %0d s78 %0d (want %0d) bin %0d (want %0d) tog %0d (was %0d)",
+				label, hold, s78, exp_s78, bin, exp_bin, tog, t0);
+		end else $display("ok  %s: s78 %0d bin %0d", label, s78, bin);
 	endtask
+
+	function automatic bit ends_bin(input string p);
+		return p.len() >= 4 && p.substr(p.len() - 4, p.len() - 1).tolower() == ".bin";
+	endfunction
 
 	task automatic one(input string label, input string path, input bit exp_s78,
 	                   input [2:0] e = 0, input int words = 64, input bit nul_pad = 1);
@@ -79,7 +84,7 @@ module tb_cart_name;
 		end
 		if (!hold) begin bad++; $display("BAD %s: hold low while asking", label); end
 		answer(path, words, e, nul_pad);
-		check(label, exp_s78, t0);
+		check(label, exp_s78, t0, ends_bin(path) && e == 0);
 		if (gets != g0 + 1) begin bad++; $display("BAD %s: %0d getfile pulses", label, gets - g0); end
 	endtask
 
@@ -98,6 +103,9 @@ module tb_cart_name;
 		one("upper case .S78", "/Assets/7800/x/YOOMP.S78", 1);
 		one(".bin", "/Assets/7800/x/game.bin", 0);
 		one(".a78", "/Assets/7800/x/game.a78", 0);
+		one(".BIN", "/Assets/7800/x/GAME.BIN", 0);
+		one(".bin with an error result", "/Assets/7800/x/game.bin", 0, 3'd2);
+		one("bin without the dot", "/Assets/7800/x/gamebin", 0);
 		one(".s78 in a folder name", "/Assets/7800/a.s78/game.bin", 0);
 		one(".s780", "/Assets/7800/x/game.s780", 0);
 		one("s78 without the dot", "/Assets/7800/x/games78", 0);
