@@ -54,8 +54,8 @@ Everything the MiSTer core does for 7800 cartridges, except as noted below:
   passes in simulation.
 - **`.s78` images** (from 3.0.0): an ACE cartridge's ROM without a header (an SN Cart image, such as Yoomp)
   runs as mapper 5, with a POKEY at $450 beside the board's SN76489 (Yoomp's
-  music is POKEY). Tested on a Pocket: Yoomp starts from its `.s78` and
-  plays its music. The core can't see a file's extension, so after the load
+  music is POKEY). Tested on a Pocket: Yoomp starts from its `.s78`, picked
+  at start-up or loaded from the core's menu, and plays its music. The core can't see a file's extension, so after the load
   it asks the Pocket for the cartridge's path (target command `0x0190`,
   `src/fpga/core/cart_name.sv`) and holds the console in reset until the
   answer. Loaded from the core's menu, the Pocket leaves the core's "ready to
