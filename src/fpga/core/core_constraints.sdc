@@ -37,6 +37,10 @@ set_multicycle_path -hold  1 -from [get_registers {*|sdram:sdram|*}] -to [get_cl
 # (core/trixie/trixie_bus.sv).
 set_multicycle_path -setup 2 -from [get_registers -nowarn {*|trixie_bus:trixie|oe *|trixie_bus:trixie|dout[*]}] -to [get_clocks $clk_sys]
 set_multicycle_path -hold  1 -from [get_registers -nowarn {*|trixie_bus:trixie|oe *|trixie_bus:trixie|dout[*]}] -to [get_clocks $clk_sys]
+# The AstroCart math unit (POCKET_ASTROMATH; core/astromath/astro_bus.sv)
+# answers the same way, through the same path.
+set_multicycle_path -setup 2 -from [get_registers -nowarn {*|astro_bus:astro|oe *|astro_bus:astro|dout[*]}] -to [get_clocks $clk_sys]
+set_multicycle_path -hold  1 -from [get_registers -nowarn {*|astro_bus:astro|oe *|astro_bus:astro|dout[*]}] -to [get_clocks $clk_sys]
 
 # The APF data loader (clk_sdram) changes write_addr / write_data on the same
 # edge its write strobe rises, then holds them for at least ten clk_sdram

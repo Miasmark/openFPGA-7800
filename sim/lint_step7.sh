@@ -78,6 +78,11 @@ lint() {
 	local FE=("$B/daria_fe_pkg.sv" $(ls "$B"/daria_fe_*.sv | grep -v daria_fe_pkg.sv) "$B/daria_fe.sv")
 	local BUP=("$RTL/bupchip_peripheral.sv" "$FPGA/pocket_utils/psram.sv"
 		"$B"/{bup_cpu,bup_capture,bup_asset_wr,bup_asset_cache,bup_tick48k,bup_load_probe,bup_status_osd,bupchip_pocket}.sv)
+	# the AstroCart math unit (POCKET_ASTROMATH) and the 7800-only build's
+	# stub and name overlay (POCKET_NO_2600); trees before them have none
+	for f in astromath/astromath.v astromath/astro_bus.sv cart2600_stub.sv cart_name_osd.sv; do
+		[ -f "$FPGA/core/$f" ] && BUP+=("$FPGA/core/$f")
+	done
 	# the qsf's macros, from the tree being linted
 	QSF_DEFS=($(sed -n 's/^set_global_assignment -name VERILOG_MACRO "\([A-Za-z0-9_]*\)=\(.*\)"$/-D\1=\2/p' "$FPGA/ap_core.qsf" \
 		| grep -v '^-DPOCKET_DARIA='))

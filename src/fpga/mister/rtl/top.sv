@@ -126,6 +126,9 @@ module Atari7800 #(
 	output logic [24:0] cart_addr_out,
 	input  logic [15:0] cart_flags,
 	input  logic [7:0]  cart_mapper,
+`ifdef POCKET_ASTROMATH
+	input  logic        cart_acm,		// Pocket: the AstroCart math unit is at $0420-$043F
+`endif
 `ifdef POCKET_BUPCHIP
 	input  logic        cart_bup_ace,	// ACE with a BupChip: A78 v4 mapper 5, byte 66 bit 7
 `endif
@@ -1154,6 +1157,9 @@ module Atari7800 #(
 		.cart_mapper    (cart_mapper),
 `ifdef POCKET_BUPCHIP
 		.bup_ace        (cart_bup_ace),
+`endif
+`ifdef POCKET_ASTROMATH
+		.acm            (cart_acm),
 `endif
 		.cart_size      (cart_size),
 		.cart_save      (cart_save),

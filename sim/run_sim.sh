@@ -173,6 +173,14 @@ if [ "${NO_2600:-$QSF_NO_2600}" = 1 ]; then
 	BUP_DEFS="$BUP_DEFS -DPOCKET_NO_2600"
 	SRCS+=("$FPGA/core/cart2600_stub.sv" "$FPGA/core/cart_name_osd.sv")
 fi
+# The AstroCart math unit (POCKET_ASTROMATH, core/astromath): on when the qsf
+# has it; ASTROMATH=1 or 0 overrides.
+QSF_ASTROMATH=0
+grep -q '^set_global_assignment -name VERILOG_MACRO "POCKET_ASTROMATH=1"' "$FPGA/ap_core.qsf" && QSF_ASTROMATH=1
+if [ "${ASTROMATH:-$QSF_ASTROMATH}" = 1 ]; then
+	BUP_DEFS="$BUP_DEFS -DPOCKET_ASTROMATH"
+	SRCS+=("$FPGA/core/astromath/astromath.v" "$FPGA/core/astromath/astro_bus.sv")
+fi
 # TRIXIE (POCKET_TRIXIE, src/fpga/core/trixie): TRIXIE=1 builds it in; the
 # geometry processor's ROM comes from trixie_fw.hex in simulation.
 if [ "${TRIXIE:-0}" = 1 ]; then

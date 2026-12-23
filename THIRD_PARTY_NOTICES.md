@@ -17,6 +17,7 @@ https://github.com/Miasmark/openFPGA-7800
 | Atari 7800 system (MARIA, Sally 6502, TIA, RIOT, cart mappers, Minnie, video/audio) | `src/fpga/mister/rtl/` | Jamie Blanks and contributors | MIT (`src/fpga/mister/LICENSE`) | Built |
 | SDRAM controller | `src/fpga/mister/rtl/sdram.sv` | Sorgelig | GPL-3.0-or-later (`LICENSES/GPL-3.0.txt`) | Built |
 | JT51 (YM2151) | `src/fpga/mister/rtl/jt51/` | Jose Tejada (Jotego) | GPL-3.0-or-later (`LICENSES/GPL-3.0.txt`) | Built |
+| AstroCart math unit | `src/fpga/core/astromath/astromath.v`, `MATHUNIT.md` (unchanged, from Atari_AstroCart_v4 commit `a0eae5f`) | Jason Frowe | GPL-3.0 (that repository's license, `LICENSES/GPL-3.0.txt`) | Built (from 3.0.0) |
 | 24LC0x EEPROM (SaveKey) | `src/fpga/mister/rtl/EEPROM_24LC256.sv` | GreyRogue, from NES_MiSTer; adapted upstream | GPL-3.0 (NES_MiSTer's license, `LICENSES/GPL-3.0.txt`) | Built |
 | POKEY (schematic-level, `k7800`) | `src/fpga/mister/rtl/Pokey/` | Jamie Blanks | MIT | Built (from 2.0.21) |
 | Paddle timing, light gun | `src/fpga/mister/rtl/paddles.sv`, `lightgun.sv` | Jamie Blanks (`paddles.sv`); `lightgun.sv` has no header and matches the light-gun module in Sorgelig's MiSTer cores | MIT with the rest of the MiSTer 7800 repository; `lightgun.sv` may also be under those cores' GPL (`LICENSES/GPL-3.0.txt`) | Built (from 2.0.13) |

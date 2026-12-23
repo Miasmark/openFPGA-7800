@@ -24,6 +24,9 @@ module cart
 `ifdef POCKET_BUPCHIP
 	input  logic        bup_ace,	// ACE with a BupChip (v4 header byte 66 bit 7)
 `endif
+`ifdef POCKET_ASTROMATH
+	input  logic        acm,	// the AstroCart math unit is at $0420-$043F (Pocket)
+`endif
 	input  logic [31:0] cart_size,
 	input  logic [7:0]  cart_save,
 	input  logic        cart_cs,
@@ -330,8 +333,15 @@ wire is_pokey_800 = ((cart_flags[15] && address_in[15:11] == 5'h1) && cart_cs);
 wire pokey4k_wo = cart_flags[0] && (cart_flags[3] || is_bankset);
 // One Covox at $0430 on the ACE board, and an SN76489AN at $043F that the four
 // register decode below must not claim.
+`ifdef POCKET_ASTROMATH
+// The AstroCart math unit (the Pocket's core/astromath/) owns $0420-$043F for
+// a game whose header asks for it: no Covox, no SN76489 there then.
+wire is_covox = !acm && (is_ace ? (address_in == 16'h0430) : (address_in[15:4] == 12'h43));
+wire is_sn = !acm && is_ace && address_in == 16'h043F;
+`else
 wire is_covox = is_ace ? (address_in == 16'h0430) : (address_in[15:4] == 12'h43);
 wire is_sn = is_ace && address_in == 16'h043F;
+`endif
 
 wire is_ym = (((cart_flags[11] || XCTRL1[7]) && address_in[15:1] == 15'h230) && cart_cs);
 

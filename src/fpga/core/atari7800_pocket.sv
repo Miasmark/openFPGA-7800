@@ -1401,6 +1401,8 @@ wire [19:0] fn_stg_addr, fn_stg_size;
 wire  [7:0] fn_stg_data;
 wire        bus_phi2, bus_cs_cart, fn_oe;
 wire  [7:0] fn_do;
+wire        am_oe;                    // the AstroCart math unit's answer (below)
+wire  [7:0] am_do;
 
 // TRIXIE (POCKET_TRIXIE, with POCKET_SRAM; core/trixie/README.md): a game whose
 // header has "TRX" at bytes 59-61 and a mode letter at 62 (the TRIXIE cart's:
@@ -1471,6 +1473,36 @@ trixie_bus trixie
 `else
 assign tx_oe = 1'b0;
 assign tx_do = 8'hFF;
+`endif
+
+// The AstroCart math unit (core/astromath/; MATHUNIT.md): a game whose header
+// has "ACM" at bytes 59-61 (the same bytes as TRIXIE's "TRX"). The unit sits
+// at $0420-$043F on clk_sdram and answers through the mailbox's path into
+// top.sv (fn_oe / fn_do, below); cart.sv keeps its Covox off $0430-$043F
+// for such a game (cart_acm).
+wire acm_on = cart_a78 && ~tia_mode && trx_sig == "ACM" && cart_loaded && ~cart_download;
+`ifdef POCKET_ASTROMATH
+astro_bus astro
+(
+	.clk_sdram (clk_sdram),
+	.clk_sys   (clk_sys),
+	.on        (acm_on),
+	.ab        (bios_addr),
+	.rw        (RW),
+	.phi2      (bus_phi2),
+	.cs_cart   (bus_cs_cart),
+`ifdef POCKET_TRIXIE
+	.maria     (maria_dma),
+`else
+	.maria     (1'b0),                  // MARIA's DMA never reads $04xx
+`endif
+	.wdata     (din),
+	.oe        (am_oe),
+	.dout      (am_do)
+);
+`else
+assign am_oe = 1'b0;
+assign am_do = 8'hFF;
 `endif
 
 `ifdef POCKET_SRAM
@@ -1689,8 +1721,11 @@ Atari7800 main
 	.bios_sel_out   (bios_sel),
 	.phi2_out       (bus_phi2),
 	.cs_cart_out    (bus_cs_cart),
-	.fn_oe          (fn_oe),
-	.fn_do          (fn_do),
+	.fn_oe          (fn_oe | am_oe),          // the mailbox's path, the math unit's too
+	.fn_do          (am_oe ? am_do : fn_do),
+`ifdef POCKET_ASTROMATH
+	.cart_acm       (acm_on),
+`endif
 `ifdef POCKET_TRIXIE
 	.maria_dma_out  (maria_dma),
 	.tx_oe          (tx_oe),
