@@ -577,6 +577,8 @@ always @(posedge clk_74a) if (pll_core_locked_s) setup_done_r <= 1'b1;
 
     wire    [31:0]  target_buffer_param_struct;
     wire    [31:0]  target_buffer_resp_struct;
+    wire            target_rtr_pending;     // 0x0140 queued or unanswered (cart_name.sv waits)
+    wire            target_rtr_gaveup;      // 0x0140 given up after 5 s (a load from the menu)
 
 // bridge data slot access
 // synchronous to clk_74a
@@ -659,6 +661,8 @@ core_bridge_cmd icb (
 
     .target_buffer_param_struct ( target_buffer_param_struct ),
     .target_buffer_resp_struct  ( target_buffer_resp_struct ),
+    .target_rtr_pending         ( target_rtr_pending ),
+    .target_rtr_gaveup          ( target_rtr_gaveup ),
 
     .datatable_addr         ( datatable_addr ),
     .datatable_wren         ( datatable_wren ),
@@ -697,6 +701,8 @@ cart_name #(.SLOT(16'h0100), .NAME_ADDR(32'h50000000)) cart_name (
     .clk             ( clk_74a ),
     .reset_n         ( reset_n ),
     .is_downloading  ( is_downloading ),
+    .rtr_pending     ( target_rtr_pending ),
+    .rtr_gaveup      ( target_rtr_gaveup ),
     .requestwrite    ( dataslot_requestwrite ),
     .requestwrite_id ( dataslot_requestwrite_id ),
     .bridge_wr       ( bridge_wr ),

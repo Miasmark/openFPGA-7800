@@ -13,7 +13,8 @@
 //   rows 1-4  cyan: the last four characters of the path, in bridge order
 //          (lower case), one byte a row
 //   row 5  yellow: how many times the core asked (4 bits); orange: the last
-//          error result the host gave (3 bits)
+//          error result the host gave (3 bits), then Ready to run (0x0140)
+//          given up unanswered (a load from the core's menu)
 //
 // A .s78 that loads shows none of it: its console runs in 7800 mode. dbg
 // comes from clk_74a registers that change only around a load, and is

@@ -16,14 +16,14 @@ module tb_cart_name;
 	logic clk = 0;
 	always #6.734 clk = ~clk;
 
-	logic        reset_n = 0, is_dl = 0, rq = 0, bwr = 0, done = 0;
+	logic        reset_n = 0, is_dl = 0, rq = 0, bwr = 0, done = 0, rtr = 0, gaveup = 0;
 	logic [15:0] rq_id = 0;
 	logic [31:0] baddr = 0, bdata = 0;
 	logic  [2:0] err = 0;
 	wire         getfile, hold, tog, s78, bin;
 	wire  [47:0] dbg;
 	cart_name #(.SLOT(16'h0100), .NAME_ADDR(32'h50000000), .TIMEOUT_BITS(TB), .DELAY_BITS(DB), .TRIES(TRIES)) dut (
-		.clk, .reset_n, .is_downloading(is_dl), .requestwrite(rq), .requestwrite_id(rq_id),
+		.clk, .reset_n, .is_downloading(is_dl), .rtr_pending(rtr), .rtr_gaveup(gaveup), .requestwrite(rq), .requestwrite_id(rq_id),
 		.bridge_wr(bwr), .bridge_addr(baddr), .bridge_wr_data(bdata),
 		.dataslot_done(done), .dataslot_err(err), .getfile, .hold, .tog, .s78, .bin, .dbg);
 
@@ -183,6 +183,24 @@ module tb_cart_name;
 		if (dbg[47:40] !== 8'b1100_1110 || dbg[39:8] !== ".s78" || dbg[7:4] !== 4'd1 || dbg[3:1] !== 3'd0) begin
 			bad++; $display("BAD status %08b %08x %0d %0d", dbg[47:40], dbg[39:8], dbg[7:4], dbg[3:1]);
 		end else $display("ok  status: %08b \"%s\", asked %0d, error %0d", dbg[47:40], dbg[39:8], dbg[7:4], dbg[3:1]);
+		// Ready to run unanswered (a load from the menu): no question until
+		// core_bridge_cmd gives it up, then the answer as usual
+		begin
+			automatic logic t0 = tog;
+			automatic int g0 = gets;
+			h_path = "/Assets/7800/x/Yoomp.s78"; rtr <= 1;
+			load(16'h0100);
+			repeat (3 * (1 << TB)) @(posedge clk);
+			n++;
+			if (gets != g0 || !hold) begin bad++; $display("BAD asked behind Ready to run (%0d) or let go (hold %0d)", gets - g0, hold); end
+			else $display("ok  no question while Ready to run is pending");
+			rtr <= 0; gaveup <= 1;
+			settle();
+			check("Ready to run given up, then the answer", 1, 0, 1, t0);
+			n++;
+			if (dbg[0] !== 1'b1) begin bad++; $display("BAD give-up not in the status"); end
+			gaveup <= 0;
+		end
 		// another slot's load: no question
 		begin
 			automatic int g0 = gets;

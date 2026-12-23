@@ -15,7 +15,14 @@
 // because it should report PLL lock status
 //
 
-module core_bridge_cmd (
+module core_bridge_cmd #(
+    // (this core) clk_74a to wait for Ready to run's ok: 5 s. After a load
+    // from the core's menu the Pocket leaves 0x0140 unanswered, and the
+    // target commands queued behind it (the name check's 0x0190) would wait
+    // for ever; the Intellivision core met the same (its core_bridge_cmd's
+    // RTR_GIVEUP) and gives up after 5 s, as here.
+    parameter RTR_GIVEUP = 32'd371250000
+) (
 
 input   wire            clk,
 output  reg             reset_n,
@@ -90,6 +97,8 @@ input   wire    [31:0]  target_dataslot_length,
 
 input   wire    [31:0]  target_buffer_param_struct, // bus address of the memory region APF will fetch additional parameter struct from
 input   wire    [31:0]  target_buffer_resp_struct,  // bus address of the memory region APF will write its response struct to
+output  wire            target_rtr_pending,         // (this core) Ready to run queued or waiting: target commands wait behind it
+output  reg             target_rtr_gaveup,          // (this core) Ready to run went unanswered for RTR_GIVEUP
                                                     // this should be mapped by the developer, the buffer is not implemented in this file
 
 input   wire    [9:0]   datatable_addr,
@@ -178,8 +187,14 @@ localparam  [3:0]   TARG_ST_DATASLOTOP  = 'd2;
 localparam  [3:0]   TARG_ST_WAITRESULT_RTR  = 'd14;
 localparam  [3:0]   TARG_ST_WAITRESULT_DSO  = 'd15;
     reg     [3:0]   tstate;
+
+    // (this core) cart_name.sv asks its 0x0190 only once Ready to run is
+    // answered or given up, so its time limit runs from the question itself
+    assign target_rtr_pending = status_setup_done_queue ||
+                                tstate == TARG_ST_READYTORUN || tstate == TARG_ST_WAITRESULT_RTR;
     
     reg             status_setup_done_1, status_setup_done_queue;
+    reg     [31:0]  rtr_cnt;
     reg             target_dataslot_read_1, target_dataslot_read_queue;
     reg             target_dataslot_write_1, target_dataslot_write_queue;
     reg             target_dataslot_getfile_1, target_dataslot_getfile_queue;
@@ -198,6 +213,8 @@ initial begin
     osnotify_inmenu <= 0;
     
     status_setup_done_queue <= 0;
+    rtr_cnt <= 0;
+    target_rtr_gaveup <= 0;
     target_dataslot_read_queue <= 0;
     target_dataslot_write_queue <= 0;
     target_dataslot_getfile_queue <= 0;
@@ -523,6 +540,7 @@ always @(posedge clk) begin
         end 
     end
     TARG_ST_READYTORUN: begin
+        rtr_cnt <= 0;
         target_0 <= 32'h636D_0140;
         tstate <= TARG_ST_WAITRESULT_RTR;
     end
@@ -547,11 +565,16 @@ always @(posedge clk) begin
         end
     end
     TARG_ST_WAITRESULT_RTR: begin
+        rtr_cnt <= rtr_cnt + 1'b1;
         if(target_0[31:16] == 16'h6F6B) begin
             // done
             tstate <= TARG_ST_IDLE;
+        end else if(rtr_cnt == RTR_GIVEUP) begin
+            // (this core) unanswered (a load from the menu): stop waiting,
+            // so the commands behind it go out
+            target_rtr_gaveup <= 1;
+            tstate <= TARG_ST_IDLE;
         end
-    
     end
     endcase
     

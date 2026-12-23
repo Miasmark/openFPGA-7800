@@ -58,7 +58,11 @@ Everything the MiSTer core does for 7800 cartridges, except as noted below:
   plays its music. The core can't see a file's extension, so after the load
   it asks the Pocket for the cartridge's path (target command `0x0190`,
   `src/fpga/core/cart_name.sv`) and holds the console in reset until the
-  answer. A headerless `.bin` is a 7800 ROM with a header's defaults (no
+  answer. Loaded from the core's menu, the Pocket leaves the core's "ready to
+  run" (`0x0140`) unanswered, and the bridge sends one command at a time, so
+  the question waits until the core gives that up after 5 s (as the
+  Intellivision core does for its `.cfg`): a cartridge loaded from the menu
+  starts a few seconds later than at start-up. A headerless `.bin` is a 7800 ROM with a header's defaults (no
   bank switching flags, so linear up to 48K at the top of the address
   space, 52K from $3000, SuperGame from 64K; no POKEY; NTSC). A 2600 `.bin`
   can't be told from one, so it no longer gets the screen sending it to a

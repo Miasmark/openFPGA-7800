@@ -31,6 +31,13 @@
 //          load, which for 512 KiB alone can take longer) asks again, the
 //          same wait first, up to TRIES times in all; then the image is
 //          taken as having no name the core knows.
+//          The wait also lasts while core_bridge_cmd still has Ready to run
+//          (0x0140) queued or unanswered (rtr_pending): it sends target
+//          commands one at a time, and a 0x0190 behind an unanswered 0x0140
+//          never goes out. After a load from the core's menu the Pocket
+//          leaves 0x0140 unanswered (3.0.0-test2 and -test3: four questions,
+//          no answer), and core_bridge_cmd gives it up after 5 s, as the
+//          Intellivision core's does for its .cfg beside the .bin.
 //   tog    flips with each answer (and each timeout); s78 and bin are the
 //          answer: the path ends in ".s78" or ".bin", in any case, and the
 //          command returned 0.
@@ -41,8 +48,8 @@
 //          {asked, answered, timed out, error result, NUL seen, a struct
 //          word written, ".s78" (either order), ".bin" (either order)}, the
 //          last four characters in bridge order, then {questions asked (4
-//          bits), the last error result (3 bits), 0}. The flags are the last
-//          attempt's.
+//          bits), the last error result (3 bits), Ready to run given up}. The
+//          flags are the last attempt's.
 //
 // target_dataslot_done stays high from one command's end until the next
 // command starts, so after asking, the answer is the next rising edge of
@@ -63,6 +70,8 @@ module cart_name #(
 	input  wire        clk,                 // clk_74a
 	input  wire        reset_n,             // the host's: the core may run
 	input  wire        is_downloading,
+	input  wire        rtr_pending,         // core_bridge_cmd: 0x0140 queued or unanswered
+	input  wire        rtr_gaveup,          // core_bridge_cmd: 0x0140 given up (diagnostics)
 	input  wire        requestwrite,
 	input  wire [15:0] requestwrite_id,
 	input  wire        bridge_wr,
@@ -95,7 +104,7 @@ module cart_name #(
 	logic        answered = 1'b0, timed_out = 1'b0, err_nz = 1'b0, wrote = 1'b0;
 	initial dbg = 48'd0;
 	always_ff @(posedge clk)
-		dbg <= {asked, answered, timed_out, err_nz, nul, wrote, is_s78, is_bin, last, tries, last_err, 1'b0};
+		dbg <= {asked, answered, timed_out, err_nz, nul, wrote, is_s78, is_bin, last, tries, last_err, rtr_gaveup};
 
 	function automatic logic [7:0] lc(input logic [7:0] c);
 		return (c >= "A" && c <= "Z") ? c + 8'd32 : c;
@@ -143,8 +152,9 @@ module cart_name #(
 		end else if (hold) begin
 			if (!asked) begin
 				// the wait before each question, restarted while the host is
-				// still loading or holds the core in reset
-				if (!reset_n || is_downloading)
+				// still loading, holds the core in reset, or has not answered
+				// Ready to run (a question behind it would not go out)
+				if (!reset_n || is_downloading || rtr_pending)
 					delay <= '0;
 				else if (!(&delay))
 					delay <= delay + 1'b1;

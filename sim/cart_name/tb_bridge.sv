@@ -11,7 +11,12 @@
 // host answers the first 0x0140 only, as the Pocket appears to: a second
 // one, mid-session, gets no answer. Expected: with +sticky both loads get
 // their name; without it the second load's questions all go unanswered.
-//   run_bridge.sh (beside this file) runs both.
+// +noack: the host never answers 0x0140, as after a load from the core's
+// menu (3.0.0-test2 and -test3: four questions, no answer). Built with
+// -DOLD_BRIDGE: core_bridge_cmd never gives 0x0140 up and cart_name does not
+// wait for it, as before; without: the give-up (RTR_GIVEUP, shortened here)
+// and the wait (rtr_pending).
+//   run_bridge.sh (beside this file) runs these.
 // SPDX-License-Identifier: MIT
 //------------------------------------------------------------------------------
 `timescale 1ns/1ps
@@ -28,7 +33,11 @@ module tb_bridge;
 	wire   [2:0] t_err;
 
 	bit sticky;
-	initial sticky = $test$plusargs("sticky");
+	bit noack;
+	initial begin
+		sticky = $test$plusargs("sticky");
+		noack = $test$plusargs("noack");
+	end
 	logic setup_r = 0;
 	always @(posedge clk) if (locked) setup_r <= 1;
 	wire setup_done = sticky ? setup_r : locked;
@@ -42,7 +51,15 @@ module tb_bridge;
 	logic       getfile_q = 0;
 	always @(posedge clk) getfile_q <= getfile;	// core_top registers it
 
-	core_bridge_cmd icb (
+	wire rtr_pending, rtr_gaveup;
+`ifdef OLD_BRIDGE
+	localparam [31:0] GIVEUP = 32'hFFFFFFFF;
+	wire rtr_wait = 1'b0;
+`else
+	localparam [31:0] GIVEUP = 32'd30000;
+	wire rtr_wait = rtr_pending;
+`endif
+	core_bridge_cmd #(.RTR_GIVEUP(GIVEUP)) icb (
 		.clk(clk), .reset_n(reset_n), .bridge_endian_little(1'b0),
 		.bridge_addr(baddr), .bridge_rd(brd), .bridge_rd_data(brdata), .bridge_wr(bwr), .bridge_wr_data(bwdata),
 		.status_boot_done(locked), .status_setup_done(setup_done), .status_running(reset_n),
@@ -60,10 +77,11 @@ module tb_bridge;
 		.target_dataslot_ack(t_ack), .target_dataslot_done(t_done), .target_dataslot_err(t_err),
 		.target_dataslot_id(16'h0100), .target_dataslot_slotoffset(32'd0), .target_dataslot_bridgeaddr(32'd0), .target_dataslot_length(32'd0),
 		.target_buffer_param_struct(32'd0), .target_buffer_resp_struct(32'h50000000),
+		.target_rtr_pending(rtr_pending), .target_rtr_gaveup(rtr_gaveup),
 		.datatable_addr(10'd0), .datatable_wren(1'b0), .datatable_data(32'd0), .datatable_q());
 
 	cart_name #(.SLOT(16'h0100), .NAME_ADDR(32'h50000000), .TIMEOUT_BITS(14), .DELAY_BITS(8), .TRIES(4)) cn (
-		.clk, .reset_n, .is_downloading(is_dl), .requestwrite(rq), .requestwrite_id(rq_id),
+		.clk, .reset_n, .is_downloading(is_dl), .rtr_pending(rtr_wait), .rtr_gaveup, .requestwrite(rq), .requestwrite_id(rq_id),
 		.bridge_wr(bwr), .bridge_addr(baddr), .bridge_wr_data(bwdata),
 		.dataslot_done(t_done), .dataslot_err(t_err), .getfile, .hold, .tog, .s78, .bin, .dbg);
 
@@ -106,7 +124,7 @@ module tb_bridge;
 			if (r[31:16] == 16'h636D) begin
 				if (r[15:0] == 16'h0140) begin
 					rtr_seen++;
-					if (rtr_seen == 1) bwrite(32'hF8001000, 32'h6F6B0000);	// only the first is answered
+					if (rtr_seen == 1 && !noack) bwrite(32'hF8001000, 32'h6F6B0000);	// only the first is answered
 				end else if (r[15:0] == 16'h0190) begin
 					gf_seen++;
 					bwrite(32'hF8001000, {16'h6275, 16'h0000});	// busy
@@ -122,6 +140,7 @@ module tb_bridge;
 	end
 
 	int bad = 0;
+	bit e1, e2;	// the loads' expected s78
 	task automatic load(input string label, input bit e_s78);
 		automatic logic t0 = tog;
 		host_cmd(16'h0010);			// reset enter
@@ -135,20 +154,25 @@ module tb_bridge;
 			bad++;
 			$display("BAD %s: hold %0d s78 %0d (want %0d); asked %0d, 0x0190 served %0d, 0x0140 seen %0d",
 				label, hold, s78, e_s78, dbg[7:4], gf_done, rtr_seen);
-		end else $display("ok  %s: s78 %0d; asked %0d, 0x0190 served %0d, 0x0140 seen %0d",
-				label, s78, dbg[7:4], gf_done, rtr_seen);
+		end else $display("ok  %s: s78 %0d; asked %0d, 0x0190 served %0d, 0x0140 seen %0d, given up %0d",
+				label, s78, dbg[7:4], gf_done, rtr_seen, rtr_gaveup);
 	endtask
 
 	initial begin
 		repeat (20) @(posedge clk);
 		locked <= 1;				// the PLL locks: setup done, 0x0140
 		repeat (3000) @(posedge clk);
-		load("load at start-up", 1);
+`ifdef OLD_BRIDGE
+		e1 = !noack; e2 = sticky && !noack;
+`else
+		e1 = 1; e2 = 1;
+`endif
+		load("load at start-up", e1);
 		// a region retune: the PLL unlocks and locks again
 		locked <= 0; repeat (500) @(posedge clk); locked <= 1;
 		repeat (3000) @(posedge clk);
-		load("load after a retune", sticky);
-		$display("result: sticky=%0d bad=%0d", sticky, bad);
+		load("load after a retune", e2);
+		$display("result: sticky=%0d noack=%0d bad=%0d", sticky, noack, bad);
 		$finish;
 	end
 endmodule
