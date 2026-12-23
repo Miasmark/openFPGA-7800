@@ -564,6 +564,7 @@ exactly (14.3181818 and 14.1875800 MHz, to the PLL's 32-bit fraction).
 | Dual Stick (Robotron: 2084) | Works from 2.0.18. In 2.0.17, three face buttons at once (an opposite pair) stopped the fire stick and corrupted the screen |
 | Booster Grip | Works (2.0.14+) |
 | Rikki & Vikki (Souper) | Runs, without the BupChip music (2.0.21-test). Needs an A78 header: Jamie Blanks's patch for the Steam ROM |
+| State of the Art (ACE with a BupChip; test build ace-bupchip-test1) | Its music plays from the `.a78` as it is, with only `bupchip.bin`; Rikki & Vikki's BupChip music still plays in the same build |
 | Rikki & Vikki with the BupChip (2.1.1 test builds) | All 32 songs, through a jukebox test cartridge, sound as on MiSTer; in PAL they stay on key and at the same pace; the music plays on through a console reset, as on MiSTer; without `bupchip.bin` the game runs silent and unaffected. The debug build's status cells showed the firmware loaded whole (CRC-32 `95b8b4f8`), no capture error, and the music FIFO never below 639 of 1,024 |
 | Cartridge RAM with a double frame buffer (2.1.1 test build) | No corruption, after the SRAM controller's power-up values changed |
 | Summer Games, Winter Games | Work (2.0.21-test), with a correctly headered dump |

@@ -244,8 +244,9 @@ the firmware, the core builds its 524,550-byte block while the 1 MiB loads,
 and song 0's PCM equals the firmware model's for all 90,000 frames of the
 2.2 s run (1.9 s of music), with no underrun; each of its three songs
 renders the same from the captured block as from the model's
-(`sim/bupchip/ace/run_ace.sh` with the image and `PCM=2`). Not yet tried on
-a Pocket.
+(`sim/bupchip/ace/run_ace.sh` with the image and `PCM=2`). On a Pocket
+(test build ace-bupchip-test1, release configuration) its music plays, and
+Rikki & Vikki's still does.
 
 ### Testing the songs: the jukebox
 
