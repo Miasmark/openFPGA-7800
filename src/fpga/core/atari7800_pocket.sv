@@ -39,7 +39,7 @@ module atari7800_pocket
 	input  wire        cart_name_tog,
 	input  wire        cart_name_s78,
 	input  wire        cart_name_bin,    // with it: the name ends in .bin (a 7800 ROM without a header)
-	input  wire [39:0] cart_name_dbg,    // the check's status, for the 2600 screen (cart_name_osd.sv)
+	input  wire [47:0] cart_name_dbg,    // the check's status, for the 2600 screen (cart_name_osd.sv)
 `endif
 
 	// Download stream (clk_sys, one clk_sys cycle per byte)

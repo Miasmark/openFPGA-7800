@@ -19,11 +19,18 @@
 // takes them with bridge_endian_little low. The struct's bytes are read in
 // order and the last four before the NUL kept, in lower case.
 //
-//   hold   high from the cartridge slot's requestwrite until the answer, or
-//          2^25 clk_74a (0.45 s) after asking when none comes (counted from
-//          the question, not the load: a 512 KiB load alone can take longer);
+//   hold   high from the cartridge slot's requestwrite until the answer;
 //          core_top holds the console in reset meanwhile, so the cartridge's
-//          mapper is settled before its first cycle.
+//          mapper is settled before its first cycle. The question goes
+//          2^DELAY_BITS clk_74a (56 ms) after the load is over (reset_n
+//          high, no load in progress): loaded from the core's menu while it
+//          runs, the host is still busy with the load when allcomplete
+//          comes, and the first test build's question, sent at once, got no
+//          good answer there. An error result or no answer within
+//          2^TIMEOUT_BITS clk_74a (0.9 s; counted from the question, not the
+//          load, which for 512 KiB alone can take longer) asks again, the
+//          same wait first, up to TRIES times in all; then the image is
+//          taken as having no name the core knows.
 //   tog    flips with each answer (and each timeout); s78 and bin are the
 //          answer: the path ends in ".s78" or ".bin", in any case, and the
 //          command returned 0.
@@ -32,8 +39,10 @@
 //          first byte in bits 31:24, as file data comes) and reversed.
 //   dbg    for the 7800-only build's 2600 screen (cart_name_osd.sv):
 //          {asked, answered, timed out, error result, NUL seen, a struct
-//          word written, ".s78" (either order), ".bin" (either order)}, then
-//          the last four characters in bridge order.
+//          word written, ".s78" (either order), ".bin" (either order)}, the
+//          last four characters in bridge order, then {questions asked (4
+//          bits), the last error result (3 bits), 0}. The flags are the last
+//          attempt's.
 //
 // target_dataslot_done stays high from one command's end until the next
 // command starts, so after asking, the answer is the next rising edge of
@@ -47,7 +56,9 @@
 module cart_name #(
 	parameter logic [15:0] SLOT = 16'h0100,
 	parameter logic [31:0] NAME_ADDR = 32'h50000000,
-	parameter int          TIMEOUT_BITS = 25        // the bench shortens it
+	parameter int          TIMEOUT_BITS = 26,       // the bench shortens these
+	parameter int          DELAY_BITS = 22,
+	parameter int          TRIES = 4
 ) (
 	input  wire        clk,                 // clk_74a
 	input  wire        reset_n,             // the host's: the core may run
@@ -67,7 +78,7 @@ module cart_name #(
 	output logic       tog,
 	output logic       s78,
 	output logic       bin,
-	output logic [39:0] dbg
+	output logic [47:0] dbg
 );
 	initial getfile = 1'b0;
 	initial hold = 1'b0;
@@ -78,10 +89,13 @@ module cart_name #(
 	logic        asked = 1'b0, done_q = 1'b1, nul = 1'b0, nul_r = 1'b0, wr_q = 1'b0;
 	logic [31:0] last = 32'd0, last_r = 32'd0;     // bridge order, reversed
 	logic [TIMEOUT_BITS-1:0] timeout = '0;
+	logic [DELAY_BITS-1:0]   delay = '0;
+	logic  [3:0] tries = 4'd0;
+	logic  [2:0] last_err = 3'd0;
 	logic        answered = 1'b0, timed_out = 1'b0, err_nz = 1'b0, wrote = 1'b0;
-	initial dbg = 40'd0;
+	initial dbg = 48'd0;
 	always_ff @(posedge clk)
-		dbg <= {asked, answered, timed_out, err_nz, nul, wrote, is_s78, is_bin, last};
+		dbg <= {asked, answered, timed_out, err_nz, nul, wrote, is_s78, is_bin, last, tries, last_err, 1'b0};
 
 	function automatic logic [7:0] lc(input logic [7:0] c);
 		return (c >= "A" && c <= "Z") ? c + 8'd32 : c;
@@ -119,15 +133,30 @@ module cart_name #(
 			hold <= 1'b1;
 			asked <= 1'b0;
 			timeout <= '0;
+			delay <= '0;
+			tries <= 4'd0;
+			last_err <= 3'd0;
 			answered <= 1'b0;
 			timed_out <= 1'b0;
 			err_nz <= 1'b0;
 			wrote <= 1'b0;
 		end else if (hold) begin
 			if (!asked) begin
-				if (reset_n && !is_downloading) begin
+				// the wait before each question, restarted while the host is
+				// still loading or holds the core in reset
+				if (!reset_n || is_downloading)
+					delay <= '0;
+				else if (!(&delay))
+					delay <= delay + 1'b1;
+				else begin
 					getfile <= 1'b1;
 					asked <= 1'b1;
+					timeout <= '0;
+					tries <= tries + 4'd1;
+					answered <= 1'b0;
+					timed_out <= 1'b0;
+					err_nz <= 1'b0;
+					wrote <= 1'b0;
 					nul <= 1'b0;
 					nul_r <= 1'b0;
 					last <= 32'd0;
@@ -143,18 +172,29 @@ module cart_name #(
 					wrote <= 1'b1;
 				end
 				if (dataslot_done && !done_q) begin
-					s78 <= dataslot_err == 3'd0 && is_s78;
-					bin <= dataslot_err == 3'd0 && is_bin;
-					tog <= !tog;
-					hold <= 1'b0;
 					answered <= 1'b1;
 					err_nz <= dataslot_err != 3'd0;
+					last_err <= dataslot_err;
+					if (dataslot_err == 3'd0 || tries == 4'(TRIES)) begin
+						s78 <= dataslot_err == 3'd0 && is_s78;
+						bin <= dataslot_err == 3'd0 && is_bin;
+						tog <= !tog;
+						hold <= 1'b0;
+					end else begin	// an error: ask again
+						asked <= 1'b0;
+						delay <= '0;
+					end
 				end else if (&timeout) begin
-					s78 <= 1'b0;
-					bin <= 1'b0;
-					tog <= !tog;
-					hold <= 1'b0;
 					timed_out <= 1'b1;
+					if (tries == 4'(TRIES)) begin
+						s78 <= 1'b0;
+						bin <= 1'b0;
+						tog <= !tog;
+						hold <= 1'b0;
+					end else begin	// no answer: ask again
+						asked <= 1'b0;
+						delay <= '0;
+					end
 				end
 			end
 		end

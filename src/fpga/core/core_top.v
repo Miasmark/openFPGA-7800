@@ -681,7 +681,7 @@ end
 // headerless .s78 is an ACE cartridge, a headerless .bin a plain 7800 ROM. The console waits in reset for the
 // answer (name_hold, into core_reset below).
     wire            name_getfile, name_hold, name_tog, name_s78, name_bin;
-    wire    [39:0]  name_dbg;
+    wire    [47:0]  name_dbg;
     assign target_buffer_resp_struct = 32'h50000000;
 cart_name #(.SLOT(16'h0100), .NAME_ADDR(32'h50000000)) cart_name (
     .clk             ( clk_74a ),

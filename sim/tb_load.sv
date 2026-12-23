@@ -86,7 +86,7 @@ module tb_load;
 	logic cart_download = 1'b0;
 `ifdef POCKET_NO_2600
 	logic name_tog = 1'b0, name_s78 = 1'b0, name_bin = 1'b0;   // cart_name.sv's answer (core_top.v)
-	logic [39:0] name_dbg = 40'd0;            // its status (+namedbg=HEX: shown on the 2600 screen)
+	logic [47:0] name_dbg = 48'd0;            // its status (+namedbg=HEX: shown on the 2600 screen)
 	initial void'($value$plusargs("namedbg=%h", name_dbg));
 `endif
 	logic hscfw_download = 1'b0, arfw_download = 1'b0, bupfw_download = 1'b0;
