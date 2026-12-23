@@ -392,6 +392,10 @@ always @(posedge clk_sys) begin
 		tia_mode <= 1'b0;
 		header_version <= 8'd4;
 		header_mapper <= 8'd5;      // ACE
+		// and a POKEY at $450 (cart type bit 6): Yoomp's music is POKEY, as a
+		// VGM stream, beside the board's SN76489 at $043F; nothing on the
+		// ACE board sits at $0450-$045F
+		cart_flags <= 16'h0040;
 		joy0_type <= 8'd1;
 		joy1_type <= 8'd1;
 	end

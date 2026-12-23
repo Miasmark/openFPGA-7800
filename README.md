@@ -39,7 +39,8 @@ Everything the MiSTer core does for 7800 cartridges, except as noted below:
   $1000-$17FF stays).
 - **`.s78` images** (the 7800-only build, `tools/variant_7800only.py`): an
   ACE cartridge's ROM without a header (an SN Cart image, such as Yoomp)
-  runs as mapper 5. The core can't see a file's extension, so after the load
+  runs as mapper 5, with a POKEY at $450 beside the board's SN76489 (Yoomp's
+  music is POKEY). The core can't see a file's extension, so after the load
   it asks the Pocket for the cartridge's path (target command `0x0190`,
   `src/fpga/core/cart_name.sv`) and holds the console in reset until the
   answer. Any other headerless file still gets the screen sending it to the
