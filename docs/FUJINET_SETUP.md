@@ -2,7 +2,8 @@
 
 How to run FujiNet's 7800 menu (CONFIG) on the core and boot games from it,
 with the FujiNet running on a computer and a USB serial adapter on the
-Pocket's link port. This is the setup tested on a Pocket (2026-11-20). There
+Pocket's link port or, on a breakout board, in its cartridge slot. Both are
+tested on a Pocket (the link port 2026-11-20, the slot 2026-12-24). There
 is no FujiNet for the Pocket's cartridge slot to buy yet
 ([FUJINET_POCKET_DEVICE.md](FUJINET_POCKET_DEVICE.md) specifies one).
 
@@ -18,7 +19,8 @@ port or cartridge slot* and *New in 2.2.7*.
   CP2102 or CH340 set to 3.3 V should do the same). Not a 5 V adapter, and
   not an RS-232 (±12 V) one.
 - A **Game Boy link cable** to cut, two resistors of about 330 ohm, and a
-  multimeter to find the wires.
+  multimeter to find the wires. Or, for the cartridge slot, a GBA cartridge
+  breakout board and the two resistors.
 - A copy of **fujinet-firmware** (it carries the built CONFIG) and Python 3,
   to make CONFIG into an `.a78` (4).
 
@@ -42,7 +44,8 @@ baud=115200
 ```
 
 `port` is the adapter's device: `/dev/ttyUSB0` or `/dev/ttyACM0` on Linux,
-`/dev/cu.usbserial-*` on macOS.
+`/dev/cu.usbserial-*` on macOS, `COM9` on Windows. Above COM9, Windows needs
+the long form: `port=\\.\COM11`.
 
 ## 3. Wiring
 
@@ -56,8 +59,60 @@ baud=115200
 Wire colours differ from cable to cable: find each pin with the multimeter.
 The adapter is powered by the computer; nothing is drawn from the Pocket.
 
-**Keep the cartridge slot empty, or use a GBA cartridge in it.** A GB or GBC
-cartridge switches the slot's rail to 5 V, and the link port with it.
+**Or in the cartridge slot:** see the next part. The core finds the port that
+answers; there is nothing to set.
+
+**With the link port, keep the cartridge slot empty, or use a GBA cartridge
+in it.** A GB or GBC cartridge switches the slot's rail to 5 V, and the link
+port with it.
+
+### Making a cartridge-slot adapter
+
+What works on a Pocket (2026-12-24). It needs:
+
+- A **GBA cartridge breakout board** that brings out pins 5, 31 and 32. The contacts, and any parts
+  on the board, face the Pocket's back.
+- A **USB serial adapter with 3.3 V logic**: an FT2232H was used (and an FT232H on the link port). Not
+  a 5 V one, and not RS-232 (+-12 V).
+- **Two resistors:** about 330 ohm for pin 5, 330 ohm to 1 k for pin 31.
+- A **multimeter**.
+
+**Wiring:**
+
+| Slot pin | GBA name | Game Boy name | To the adapter |
+|---|---|---|---|
+| 5 | /CS | /CS | **RX**, through the resistor (the Pocket sends) |
+| 31 | /REQ (IRQ) | VIN | **TX**, through the resistor (the Pocket receives) |
+| 32 | GND | GND | **GND** |
+| 1 | VCC | VCC | nothing: the adapter is powered by USB |
+
+- **Easy mistakes:** pin 30 (/CS2, or /RST) is right beside pin 31, and /CS2 is not /CS.
+- **On an FT2232H or FT232H:** TX is the channel's pin 0 and RX its pin 1 (AD0 and AD1; on an
+  FT2232H's channel B, BD0 and BD1).
+
+**Check first:**
+
+1. **The voltage switch.** The slot has a switch at one end that a GB or GBC cartridge presses, and
+   that puts the slot at 5 V. The adapter must not touch it. If you make your own board or shell, keep
+   the corner on that side GBA-shaped, clear for 10 mm above the contact tab (measured on a Pocket).
+2. **Pin numbers.** With the Pocket off, pin 32 has continuity to the Pocket's ground (the link port's
+   metal shell). With the core running, pin 1 reads 3.3 V. If it reads 5 V, stop: the switch is
+   pressed.
+
+**Power order.** The adapter's TX idles high and would feed an unpowered Pocket through pin 31. Start
+the core first and then plug in the adapter's USB; unplug the USB before turning the Pocket off.
+
+**Test it in this order**, with nothing on the link port, using `fn_test.a78`
+([FUJINET_TESTING.md](FUJINET_TESTING.md)):
+
+1. **Loopback, no adapter:** one resistor (330 ohm to 1 k) from pin 5 to pin 31. Expect
+   `ERR 00 OK`, `REPLY C4 LOOPBACK` and `PORT CART`.
+2. **The adapter:** take the loopback resistor off, wire the adapter, start fujinet-pc. Expect
+   `REPLY 06 ACK`, `RXLEN 00F0` and `PORT CART`.
+3. **CONFIG** (4): browse to a game and boot it.
+
+`NO LINK` in step 2 but not in step 1 means TX and RX are swapped, the ground is missing, or
+fujinet-pc is not on the right port.
 
 ## 4. CONFIG
 

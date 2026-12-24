@@ -38,6 +38,10 @@ open and 1 k across its SIN and SOUT. A first cable that did not seat
 fully in the Pocket's port gave NO LINK: check the contact before anything
 else, and solder or crimp a cut cable's wires rather than holding them.
 
+Seen on a Pocket (2026-12-24) in the cartridge slot too, on a GBA cartridge
+breakout board. A board labelled with Game Boy names calls pin 31 VIN; it is
+the pin beside GND (pin 32).
+
 If the loopback still reports NO LINK, note which port fails: the link
 port's translators may need power the core does not ask for, or a
 direction bit may be wrong.
@@ -59,7 +63,22 @@ as well as a TCP connection (BoIP).
 | pin 6, GND | GND |
 | pin 1, VCC | not connected |
 
-The adapter is powered by the PC; nothing is drawn from the Pocket.
+In the cartridge slot, on a GBA cartridge breakout board:
+
+| Pocket cartridge slot | Adapter |
+|---|---|
+| pin 5, /CS (the core's TX) | RX, through a ~330 ohm resistor |
+| pin 31, /REQ, or VIN (the core's RX) | TX, through a 330 ohm to 1 k resistor |
+| pin 32, GND | GND |
+| pin 1, VCC | not connected |
+
+The adapter is powered by the PC; nothing is drawn from the Pocket. Its TX
+idles high, so start the core before plugging the adapter into the PC, and
+unplug it before turning the Pocket off: otherwise it feeds the unpowered
+Pocket through the RX pin.
+
+On an FT2232H, either channel in UART mode serves: TXD is the channel's
+BUS0 pin and RXD its BUS1 (channel B: BDBUS0, BDBUS1).
 
 **fujinet-pc's configuration** (`fnconfig.ini`, beside the program), as its
 config reader names the keys:
@@ -74,8 +93,9 @@ baud=115200
 ```
 
 (`port` is the adapter's device: `/dev/ttyUSB0` or `/dev/ttyACM0` on Linux,
-`/dev/cu.usbserial-*` on macOS. 115,200 is also the RS232 build's default
-baud rate.)
+`/dev/cu.usbserial-*` on macOS, `COM9` on Windows. Above COM9, Windows needs
+the long form, `port=\\.\COM11`: plain `COM11` fails with `Failed to open
+serial port, error: 2`. 115,200 is also the RS232 build's default baud rate.)
 
 Expected: `ERR 00 OK`, `REPLY 06 ACK`, `RXLEN 00F0` (the 240-byte adapter
 configuration), and the SSID, IP address and firmware version fujinet-pc
@@ -87,6 +107,12 @@ firmware `v1.6-33a532da1`; the test cart showed SSID `dummy cafe`
 firmware version. The settings above come from fujinet-firmware's source
 (`fujinet_pc.cmake`, `lib/bus/rs232/rs232.cpp`, `lib/config/fnc_serial.cpp`,
 `lib/device/rs232/rs232Fuji.cpp`, which answers $C4).
+
+**In the cartridge slot:** seen on a Pocket (2026-12-24), an FT2232H's
+channel B on a GBA cartridge breakout board, fujinet-pc `v1.6-33a532da1` on
+Windows. The test cart passed; CONFIG mounted hosts and browsed them, and
+booted Five Card Stud (`fcs.a78`, 32K) from `apps.irata.online`, which then
+fetched its table list over HTTPS on N1.
 
 ## 4. The network devices
 

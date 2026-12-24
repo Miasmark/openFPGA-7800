@@ -5,7 +5,9 @@ What a FujiNet device has to be for this core's FujiNet support
 cartridge slot"). Nothing here is built yet. The link itself is proven: on a
 Pocket (2026-11-19) the core exchanged requests and replies with fujinet-pc
 through an FT232H on the link port, and (2026-11-20) booted games the
-FujiNet pushed ([FUJINET_TESTING.md](FUJINET_TESTING.md)).
+FujiNet pushed ([FUJINET_TESTING.md](FUJINET_TESTING.md)). The cartridge
+slot's pins (2) are proven the same way (2026-12-24): an FT2232H on a GBA
+cartridge breakout board, with a game booted and online.
 
 ## 1. What it is
 
