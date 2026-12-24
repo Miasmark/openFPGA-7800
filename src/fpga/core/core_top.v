@@ -429,8 +429,18 @@ always @(posedge clk_74a) begin
             12'h298: set_clear_rnd <= bridge_wr_data[0];
             12'h29C: set_decomb    <= bridge_wr_data[0];
             12'h2A0: set_bs        <= bridge_wr_data[4:0];
+`ifdef POCKET_NO_2600
+            // the 7800-only menus offer no paddles, driving controller or
+            // Booster Grip (2600 controllers): a value saved by an earlier
+            // version is Auto, which still follows an A78 header asking for one
+            12'h2A4: set_port1     <= bridge_wr_data[2:0] == 3'd2 || bridge_wr_data[2:0] == 3'd3 ||
+                                      bridge_wr_data[2:0] >= 3'd6 ? 3'd0 : bridge_wr_data[2:0];
+            12'h2A8: set_port2     <= bridge_wr_data[2:0] == 3'd2 || bridge_wr_data[2:0] == 3'd3 ||
+                                      bridge_wr_data[2:0] >= 3'd5 ? 3'd0 : bridge_wr_data[2:0];
+`else
             12'h2A4: set_port1     <= bridge_wr_data[2:0];
             12'h2A8: set_port2     <= bridge_wr_data[2:0];
+`endif
             12'h2AC: set_turbo     <= bridge_wr_data[1:0];
             12'h2C4: set_atarivox  <= bridge_wr_data[1:0];
             // Combined menu entries (the Pocket takes at most 16): each

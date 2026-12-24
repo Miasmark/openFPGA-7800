@@ -71,24 +71,12 @@
             "name": "Joystick"
           },
           {
-            "value": 2,
-            "name": "Paddles"
-          },
-          {
-            "value": 3,
-            "name": "Driving"
-          },
-          {
             "value": 4,
             "name": "Light Gun"
           },
           {
             "value": 5,
             "name": "Dual Stick"
-          },
-          {
-            "value": 6,
-            "name": "Booster Grip"
           }
         ]
       },
@@ -110,14 +98,6 @@
           {
             "value": 1,
             "name": "Joystick"
-          },
-          {
-            "value": 2,
-            "name": "Paddles"
-          },
-          {
-            "value": 3,
-            "name": "Driving"
           },
           {
             "value": 4,

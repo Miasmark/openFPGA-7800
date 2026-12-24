@@ -134,7 +134,10 @@ Everything the MiSTer core does for 7800 cartridges, except as noted below:
   while *Skip BIOS* is on (the default).
 - **Paddles, driving controllers and the light gun**, played with the
   D-pad (or, docked, a controller's left stick). See *Controls* below. The
-  A78 header picks them, or *Port 1 Input* / *Port 2 Input*.
+  A78 header picks them; *Port 1 Input* / *Port 2 Input* can set the light
+  gun (from 3.0.0 the menus no longer offer the paddles, driving controller
+  or Booster Grip, 2600 controllers; Auto still gives a 7800 game the
+  paddles its header asks for).
 - **Dual stick** for Robotron: 2084 and other twin-stick games (MiSTer's
   Robotron mode), and **turbo fire** on X and Y. From 2.0.14.
 - The Pocket's **display modes** (CRT and LCD looks, under *Display
@@ -257,7 +260,9 @@ cartridges made since:
 
 - **No 2600 cartridges.** The 2600 cartridge logic, DARIA (the 2600's ARM
   cartridges), the Supercharger and FA2 support are out of the build, with
-  the *2600 Video* setting and the Supercharger BIOS and FA2 save slots. A
+  the *2600 Video* setting, the 2600 controllers in the port menus
+  (Paddles, Driving, Booster Grip) and the Supercharger BIOS and FA2 save
+  slots. A
   2600 image with a name the core doesn't know gets a screen sending it to a
   2600 core. The 2.2.x releases still play them.
 - **The AstroCart math unit**, for games whose header has "ACM" (above).
@@ -659,8 +664,8 @@ and `sim/run_pokey_shadow.sh` runs the two side by side.
 | Select | Select |
 | Start | Reset |
 
-Paddles, driving controllers and the light gun (the A78 header's choice, or
-*Port 1 Input* / *Port 2 Input*):
+Paddles, driving controllers and the light gun (the A78 header's choice;
+*Port 1 Input* / *Port 2 Input* offer the light gun):
 
 | Pocket | Paddles | Driving controller | Light gun |
 |---|---|---|---|
@@ -685,8 +690,6 @@ by how far the stick is pushed. The next D-pad press takes over again.
   right stick. Two diagonal buttons fire diagonally; of two opposite ones
   (X and B, or Y and A) the one pressed last wins, since a real joystick
   can't point both ways.
-- **Booster Grip** (2600): A fires, B is the grip's trigger and X its
-  booster button.
 
 *Turbo (X/Y)* makes X repeat A's fire 1 and Y repeat B's fire 2 while held
 (each sits next to the button it copies on the diamond), at
