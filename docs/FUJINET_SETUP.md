@@ -94,7 +94,8 @@ What works on a Pocket (2026-12-24). It needs:
 
 1. **The voltage switch.** The slot has a switch at one end that a GB or GBC cartridge presses, and
    that puts the slot at 5 V. The adapter must not touch it. If you make your own board or shell, keep
-   the corner on that side GBA-shaped, clear for 10 mm above the contact tab (measured on a Pocket).
+   the corner on that side GBA-shaped, clear for the first 10 mm up from the case's bottom edge
+   (measured on a Pocket), with a little more for safety.
 2. **Pin numbers.** With the Pocket off, pin 32 has continuity to the Pocket's ground (the link port's
    metal shell). With the core running, pin 1 reads 3.3 V. If it reads 5 V, stop: the switch is
    pressed.
